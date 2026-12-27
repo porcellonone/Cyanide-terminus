@@ -317,11 +317,7 @@ static inline KRWDuoRemoteCallTarget KRWDuoRemoteCallCurrentTarget(void)
                    KRWDuoSystemValueEquals("kern.osversion", "24A446")) {
             target = KRWDuoRemoteCallTarget24A446H18;
     }
-else
-if((KRWDuoSystemValueEquals("hw.machine","iPho
-    KRWDuoSystemValueEquals("kern.osversion","24A446"))){
-    target=KRWDuoRemoteCallTarget24A446H18Air;
-}
+
 else
     if
         (KRWDuoSystemValueEquals("hw.machine", "iPhone16,2") &&
