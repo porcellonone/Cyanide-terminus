@@ -755,6 +755,146 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroMapCount = 1,
     },
     {
+        // iPhone Air (iPhone18,4) on 27.0. Every kernel address and ANE
+        // parser geometry below comes from the exact 24A437 release
+        // kernelcache. The ANE driver identifies the architecture as "h18"
+        // with device CPU subtype 10, so the H18 zero graph is retargeted to
+        // subtype 10 in zero_h18_s10_template.hwx.
+        .identifier = "iphone18,4-24A437",
+        .machine = "iPhone18,4",
+        .build = "24A437",
+        .capabilities = KRWCapabilityBootKCRead |
+            KRWCapabilityBootKCWrite |
+            KRWCapabilityUnalignedBufferIO |
+            KRWCapabilityExactRelayRestore |
+            KRWCapabilityTransientZeroWrite |
+            KRWCapabilityArbitraryMappedRead |
+            KRWCapabilityArbitraryMappedWrite |
+            KRWCapabilityCrossQwordIO |
+            KRWCapabilityCrossPageIO |
+            KRWCapabilityNeighborPreserving |
+            KRWCapabilityPersistentLifecycle,
+        .staticKernelBase = 0xfffffe000700c000ULL,
+        .imageSize = 0x4a18000ULL,
+        .traceRingBase = 0xfffffe000b9dd6f0ULL,
+        .traceRingCounter = 0xfffffe000b9f56f0ULL,
+        // Final three page-aligned pages of the anonymous writable prelink
+        // tail immediately before __LINKINFO. No fileset segment overlaps
+        // 0xfffffe000ba21000..0xfffffe000ba24000.
+        .scratchBase = 0xfffffe000ba21000ULL,
+        .scratchSize = 0x3000ULL,
+        .textExecBase = 0xfffffe000aba4000ULL,
+        .textExecProbeSize = 0x100000ULL,
+        .hostVMInfo64ControlBase = 0xfffffe000b770128ULL,
+        .hostVMInfo64DataBase = 0xfffffe000b871030ULL,
+        .hostVMInfo64Size = 0x1a0,
+        // host_statistics64 cache table at 0xfffffe000b770100, stride 0x28.
+        // Entry 1 (HOST_VM_INFO64) points at 0xfffffe000b871030; the table
+        // fixups resolve flavor 3 to entry 7 and flavor 5 to entry 2.
+        .bulkReadControlBase = 0xfffffe000b770218ULL,
+        .bulkReadDataBase = 0xfffffe000b8712ccULL,
+        .bulkReadFlavor = 3,
+        .bulkReadCount = 4,
+        .bulkReadAckControlBase = 0xfffffe000b770150ULL,
+        .bulkReadAckDataBase = 0xfffffe000b8711d0ULL,
+        .bulkReadAckFlavor = 5,
+        .bulkReadAckCount = 12,
+        // The 24A437 caller retains the H18 parser geometry: result x26 at
+        // planes 237/238, context x19 at 251/252, and the post-object pair
+        // at +0x2710.
+        .readPostObjectLinkOffset = 0x2710,
+        .readSinkLowPlane = 237,
+        .readSinkHighPlane = 238,
+        .hwxCPUSubtype = 10,
+        .readTemplate = "read_template",
+        .readTemplateSize = 65536,
+        .readTemplateSHA256 =
+            "40105d616b233d7cc629b5ab58f213d419ae00c2840d3d5771ce337b08cb1e24",
+        .writeTemplate = "write_max_template",
+        .writeTemplateSize = 81920,
+        .writeTemplateSHA256 =
+            "e42142a4703dc6f575eda8ce3b3044a77a4b35b51b22a731455c3585d188e280",
+        .writeLowPlane = 93,
+        .writeHighPlane = 94,
+        .exactBindVectorOffset = 0x160,
+        .exactWriteTemplate = "write_exact6_template",
+        .exactWriteTemplateSize = 81920,
+        .exactWriteTemplateSHA256 =
+            "8c176a4379c7c7ad30558ba5452c3f1f573f7b3bb430ddff48ae14a08cc8b636",
+        .zeroTemplate = "zero_h18_s10_template",
+        .zeroTemplateSize = 81920,
+        .zeroTemplateSHA256 =
+            "e0c9b394a0b0153e317e539d0d823e4af85eb539035c92b5423e1718fca63e9c",
+        .zeroMapCount = 2,
+    },
+    {
+        // iPhone Air (iPhone18,4) on 27.0.1 / 24A446. Candidate derived
+        // statically from the exact 24A446 kernelcache.release.d23
+        // (decompressed SHA-256
+        // 45a04444d76557d9c6ec7beb862d16d3cc72b98ddf48f856d58eaca05715232f).
+        // Base addresses match the 24A437 row field for field, verified
+        // against the exact kernelcache, not copied. Bulk slots read from
+        // the host_statistics64 cache table; scratch/allproc from static
+        // analysis; plane geometry inferred from 24A446 H18 signatures.
+        // NOT runtime-validated yet.
+    .identifier = "iphone18,4-24A446",
+    .machine = "iPhone18,4",
+    .build = "24A446",
+    .capabilities = KRWCapabilityBootKCRead |
+        KRWCapabilityBootKCWrite |
+        KRWCapabilityUnalignedBufferIO |
+        KRWCapabilityExactRelayRestore |
+        KRWCapabilityTransientZeroWrite |
+        KRWCapabilityArbitraryMappedRead |
+        KRWCapabilityArbitraryMappedWrite |
+        KRWCapabilityCrossQwordIO |
+        KRWCapabilityCrossPageIO |
+        KRWCapabilityNeighborPreserving |
+        KRWCapabilityPersistentLifecycle,
+    .staticKernelBase = 0xfffffe000700c000ULL,
+    .imageSize = 0x4a18000ULL,
+    .traceRingBase = 0xfffffe000b9dd6f0ULL,
+    .traceRingCounter = 0xfffffe000b9f56f0ULL,
+    .scratchBase = 0xfffffe000ba21000ULL,
+    .scratchSize = 0x3000ULL,
+    .textExecBase = 0xfffffe000aba4000ULL,
+    .textExecProbeSize = 0x100000ULL,
+    .hostVMInfo64ControlBase = 0xfffffe000b770128ULL,
+    .hostVMInfo64DataBase = 0xfffffe000b871030ULL,
+    .hostVMInfo64Size = 0x1a0,
+    .bulkReadControlBase = 0xfffffe000b770218ULL,
+    .bulkReadDataBase = 0xfffffe000b8712ccULL,
+    .bulkReadFlavor = 3,
+    .bulkReadCount = 4,
+    .bulkReadAckControlBase = 0xfffffe000b770150ULL,
+    .bulkReadAckDataBase = 0xfffffe000b8711d0ULL,
+    .bulkReadAckFlavor = 5,
+    .bulkReadAckCount = 12,
+    .readPostObjectLinkOffset = 0x2710,
+    .readSinkLowPlane = 237,
+    .readSinkHighPlane = 238,
+    .hwxCPUSubtype = 10,
+    .readTemplate = "read_template",
+    .readTemplateSize = 65536,
+    .readTemplateSHA256 =
+        "40105d616b233d7cc629b5ab58f213d419ae00c2840d3d5771ce337b08cb1e24",
+    .writeTemplate = "write_max_template",
+    .writeTemplateSize = 81920,
+    .writeTemplateSHA256 =
+        "e42142a4703dc6f575eda8ce3b3044a77a4b35b51b22a731455c3585d188e280",
+    .writeLowPlane = 93,
+    .writeHighPlane = 94,
+    .exactBindVectorOffset = 0x160,
+    .exactWriteTemplate = "write_exact6_template",
+    .exactWriteTemplateSize = 81920,
+    .exactWriteTemplateSHA256 =
+        "8c176a4379c7c7ad30558ba5452c3f1f573f7b3bb430ddff48ae14a08cc8b636",
+    .zeroTemplate = "zero_h18_s10_template",
+    .zeroTemplateSize = 81920,
+    .zeroTemplateSHA256 = "e0c9b394a0b0153e317e539d0d823e4af85eb539035c92b5423e1718fca63e9c",
+    .zeroMapCount = 2,
+},
+    {
         // iPhone 17 Pro Max (iPhone18,2) on 27.0.1. Candidate derived from
         // the exact 24A446 kernelcache (xnu-13432.2.10~2, T8150). The H16
         // ANE kext is the same 10.19.6 build as iPhone19,2, so the parser's

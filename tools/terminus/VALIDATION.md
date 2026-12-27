@@ -101,6 +101,12 @@ If the ANE model admission fails, the log will stop before any kernel write.
 The candidate should remain disabled in `terminus_backend.m` until the
 on-device read/write/proof and cleanup pass.
 
+## iPhone Air (27.0.1, `24A446`) — candidate
+
+| Device | iOS | Build | Status |
+|---|---|---|---|
+| iPhone Air (`iPhone18,4`) | 27.0.1 | `24A446` | Candidate, static derivation only, not yet runtime-validated; test-branch admission for on-device proof, upstream admission should stay gated behind TerminusSelfTest until logs pass |
+
 ## What is not yet ported
 
 - Terminus persistence across app launches. Cyanide re-exploits on every

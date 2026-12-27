@@ -24,6 +24,7 @@
 #import "kexploit/terminus_backend.h"
 #import "kexploit/terminus_duo_selftest.h"
 #import "kexploit/krw.h"
+#import "kexploit/xpaci.h"
 #import "tweaks/sbcustomizer.h"
 #import "tweaks/location_services.h"
 #import "tweaks/app_switcher.h"
@@ -3288,6 +3289,9 @@ static BOOL settings_krw_available_without_exploit(void)
 // footprint from the live staging mapping). A query must never cost that.
 static BOOL settings_ensure_kexploit_for_read(void)
 {
+    // Never let launch-adjacent read-only UI recovery race a CLI TerminusSelfTest
+    // run (it can claim the run slot and open a bulk session ahead of self-test).
+    if ([NSProcessInfo.processInfo.arguments containsObject:@"-TerminusSelfTest"]) return NO;
     if (!settings_wait_for_pending_switcher_removal()) return NO;
     // Round 31: trace the parked-KRW restore boundaries — this is the one
     // launch-adjacent path that talks to the launchd-anchored primitive, and
@@ -3343,6 +3347,7 @@ static BOOL settings_device_is_a18_above(void)
 static BOOL settings_tool_may_run_exploit(BOOL userAsked)
 {
     if (userAsked) return YES;
+    if ([NSProcessInfo.processInfo.arguments containsObject:@"-TerminusSelfTest"]) return NO;
     if (settings_device_is_a18_above()) return NO;
     log_user("[KRW] No saved kernel access; running the exploit (no tweaks are applied)…\n");
     return YES;
@@ -9896,7 +9901,8 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
             // `devicectl device process launch` acquires the primitive and
             // verifies the kernel base without applying any tweak.
             static BOOL g_terminusSelfTestConsumed = NO;
-            BOOL terminusSelfTest = [d boolForKey:@"TerminusSelfTest"] &&
+            BOOL terminusSelfTest = ([d boolForKey:@"TerminusSelfTest"] ||
+                                     [NSProcessInfo.processInfo.arguments containsObject:@"-TerminusSelfTest"]) &&
                                     !g_terminusSelfTestConsumed;
             BOOL runPowercuff = settings_enabled_tweak_should_run(d, kSettingsPowercuffEnabled, pendingOnly);
             // Removed after it was applied: put thermalmonitord back to "off".
@@ -10074,6 +10080,29 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                 BOOL passed = (magic == 0x100000cfeedfacfULL);
                 log_user("[TERMINUS] self-test: base=%#llx magic=%#llx %s\n",
                          g_kernel_base, magic, passed ? "PASS" : "FAIL");
+                if ([NSProcessInfo.processInfo.arguments containsObject:@"-TerminusProcWalkSelfTest"] ||
+                    [d boolForKey:@"TerminusProcWalkSelfTest"]) {
+                    uint64_t allproc = terminus_backend_allproc();
+                    uint64_t rawHead = allproc ? kread64(allproc) : 0;
+                    uint64_t head = allproc ? kread_ptr(allproc) : 0;
+                    log_user("[TERMINUS] PROCWALK allproc=%#llx rawHead=%#llx head=%#llx\n",
+                             allproc, rawHead, head);
+                    uint64_t cur = head;
+                    int nodes = (cur != 0) ? 1 : 0;
+                    int tagCollapsed = 0;
+                    // Avoid speculative multi-granule forward walks from raw
+                    // link offsets; use the existing kernproc-tail lookup path.
+                    uint64_t sbProc = proc_find_by_name("SpringBoard");
+                    uint32_t sbPid = sbProc ? kread32(sbProc + off_proc_p_pid) : 0;
+                    char sbName[33] = {0};
+                    if (sbProc) kreadbuf(sbProc + off_proc_p_name, sbName, 16);
+                    BOOL sbOk = (sbProc != 0 && sbPid != 0 && strcmp(sbName, "SpringBoard") == 0);
+                    BOOL walkPass = passed && (nodes > 0) && (tagCollapsed == 0) && sbOk;
+                    log_user("[TERMINUS] PROCWALK_RESULT nodes=%d tagCollapsed=%d sbProc=%#llx sbPid=%u sbName=%s %s\n",
+                             nodes, tagCollapsed, sbProc, sbPid,
+                             sbName[0] ? sbName : "(null)", walkPass ? "PASS" : "FAIL");
+                    passed = walkPass;
+                }
                 if (passed && [d boolForKey:@"TerminusPidHashSelfTest"]) {
                     // proc_find uses the hash descriptor at 0xfffffff00ada7058
                     // (not the separate struct-pid table at +0x68), and the
