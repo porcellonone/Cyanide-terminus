@@ -131,7 +131,8 @@ bool darksword_drag_coefficient_apply(double coefficient)
         return false;
     }
 
-        // Read-only Drag Coefficient diagnostic probe: no remote_write is reached.
+        // Diagnostic probe first: logs the parsed target and the current
+        // value, then falls through to the real write below.
         uint32_t diagRevVar = 0;
         uint64_t diagRevOnce = 0;
         uint32_t diagSlotRev = 0;
@@ -144,7 +145,6 @@ bool darksword_drag_coefficient_apply(double coefficient)
         if (d.isFloat) diagValue = diagFloatValue;
         bool diagOk = diagValueOk && (!d.gated || (diagRevVarOk && diagRevOnceOk && diagSlotRevOk));
         printf("[DRAG-DIAG] %s g=0x%llx valOff=0x%llx revOff=0x%llx gated=%d isFloat=%d revVar=0x%llx ok=%d value=0x%x revOnce=0x%llx ok=%d value=0x%llx slotRev=0x%llx ok=%d value=0x%x current=%.4f ok=%d\n", diagOk ? "PASS" : "FAIL", (unsigned long long)d.g, (unsigned long long)d.valOff, (unsigned long long)d.revOff, d.gated, d.isFloat, (unsigned long long)d.revVar, diagRevVarOk, diagRevVar, (unsigned long long)d.revOnce, diagRevOnceOk, (unsigned long long)diagRevOnce, (unsigned long long)(d.g + d.revOff), diagSlotRevOk, diagSlotRev, diagValue, diagValueOk);
-        return diagOk;
 
     // Every access is checked and the value read back: success means the
     // coefficient is verifiably in place, so a failed or partial write keeps
