@@ -162,7 +162,7 @@ bool darksword_drag_coefficient_apply(double coefficient)
         union { double dv; uint64_t u; } b = { .dv = coefficient };
         uint32_t sentinel = 0x7fffffff;
 
-        if (ok) darksword_journal_write(d.g + d.revOff, &sentinel, 4, 0, 0)
+        if (ok) darksword_journal_write(d.g + d.revOff, &sentinel, 4, 0, 0);
         ok = ok && remote_write(d.g + d.revOff, &sentinel, 4);
         if (ok) darksword_journal_write(d.g + d.valOff, &b.u, 8, 0, 0);
         ok = ok && remote_write(d.g + d.valOff, &b.u, 8);
