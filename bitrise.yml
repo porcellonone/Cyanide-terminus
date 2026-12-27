@@ -1,0 +1,48 @@
+format_version: '11'
+default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
+project_type: ios
+meta:
+  bitrise.io:
+    stack: osx-xcode-latest-stable
+    machine_type_id: g2.mac.medium
+app:
+  envs:
+    - CONFIG: Release
+      opts:
+        is_expand: false
+    - ARCHS: arm64e
+      opts:
+        is_expand: false
+workflows:
+  cyanide-unsigned:
+    description: Build unsigned Cyanide IPA on macOS with the latest Xcode
+    meta:
+      bitrise.io:
+        stack: osx-xcode-latest-stable
+        machine_type_id: g2.mac.medium
+    steps:
+      - git-clone@8: {}
+      - script@1:
+          title: Build Cyanide unsigned IPA
+          inputs:
+            - content: |-
+                #!/usr/bin/env bash
+                set -uxo pipefail
+                mkdir -p "$BITRISE_DEPLOY_DIR"
+                set +e
+                CONFIG=Release ARCHS=arm64e ./build.sh 2>&1 | tee build.log
+                build_status=${PIPESTATUS[0]}
+                set -e
+                cp build.log "$BITRISE_DEPLOY_DIR/build.log"
+                if [ -f build/Cyanide.ipa ]; then
+                  cp build/Cyanide.ipa "$BITRISE_DEPLOY_DIR/Cyanide.ipa"
+                elif [ "$build_status" -eq 0 ]; then
+                  echo "build/Cyanide.ipa was not produced" | tee -a build.log
+                  cp build.log "$BITRISE_DEPLOY_DIR/build.log"
+                  exit 1
+                fi
+                exit "$build_status"
+      - deploy-to-bitrise-io@2:
+          inputs:
+            - deploy_path: "$BITRISE_DEPLOY_DIR"
+            - is_compress: 'false'

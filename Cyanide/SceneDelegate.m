@@ -1181,7 +1181,8 @@ static const double kQuietMinPhase = 0.35;   // a phase stays readable at least 
     // hook is not on this path. Run once per process after the scene is up.
     static BOOL g_terminusSelfTestStarted = NO;
     if (!g_terminusSelfTestStarted &&
-        [[NSUserDefaults standardUserDefaults] boolForKey:@"TerminusSelfTest"]) {
+        ([[NSUserDefaults standardUserDefaults] boolForKey:@"TerminusSelfTest"] ||
+         [NSProcessInfo.processInfo.arguments containsObject:@"-TerminusSelfTest"])) {
         g_terminusSelfTestStarted = YES;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 800 * NSEC_PER_MSEC),
                        dispatch_get_main_queue(), ^{
