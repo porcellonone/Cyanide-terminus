@@ -17,7 +17,9 @@ workflows:
           CONFIG=Release ARCHS=arm64e ./build.sh 2>&1 | tee build.log
           test -f build/Cyanide.ipa
           shasum -a 256 build/Cyanide.ipa | tee diagnostics.txt
+          cp build/Cyanide.ipa build/Cyanide-ipa.zip
     artifacts:
       - build/Cyanide.ipa
+      - build/Cyanide-ipa.zip
       - build.log
       - diagnostics.txt
