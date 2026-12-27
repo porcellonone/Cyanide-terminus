@@ -1,0 +1,36 @@
+name: Build unsigned IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [air-24a446-test]
+permissions:
+  contents: read
+concurrency:
+  group: build-unsigned
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          sw_vers; xcodebuild -version; xcodebuild -showsdks | grep -i iphoneos || true
+      - name: Build unsigned IPA
+        run: |
+          set -o pipefail
+          CONFIG=Release ARCHS=arm64e ./build.sh 2>&1 | tee build.log
+          test -f build/Cyanide.ipa
+          shasum -a 256 build/Cyanide.ipa | tee diagnostics.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cyanide-unsigned-${{ github.sha }}
+          path: |
+            build/Cyanide.ipa
+            build.log
+            diagnostics.txt
+          if-no-files-found: error
+          retention-days: 7
