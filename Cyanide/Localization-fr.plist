@@ -549,6 +549,8 @@
 		<string>Clé déjà présente</string>
 		<key>Language</key>
 		<string>Langue</string>
+		<key>Licenses</key>
+		<string>Licences</string>
 		<key>Language changed</key>
 		<string>Langue modifiée</string>
 		<key>Lara</key>
@@ -631,6 +633,8 @@
 		<string>Non pris en charge</string>
 		<key>Not a regular file.</key>
 		<string>Ce n’est pas un fichier ordinaire.</string>
+		<key>Not yet available</key>
+		<string>Pas encore disponible</string>
 		<key>OK</key>
 		<string>OK</string>
 		<key>On Disk</key>
@@ -981,6 +985,8 @@
 		<string>À l’envers</string>
 		<key>Use Original</key>
 		<string>Utiliser l’original</string>
+		<key>Use the tweak packages for now</key>
+		<string>Utilisez les paquets de tweaks pour le moment</string>
 		<key>Use watchOS Range 99/23/10/6</key>
 		<string>Utiliser la plage watchOS 99/23/10/6</string>
 		<key>Verbose logging</key>

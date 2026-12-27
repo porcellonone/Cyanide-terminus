@@ -9,6 +9,8 @@
 #import "AppDelegate.h"
 #import "Localization/CyanideLanguage.h"
 #import "SettingsViewController.h"
+#import "kexploit/terminus_backend.h"
+#import "kexploit/terminus_prober.h"
 
 #pragma mark - Unsupported device / iOS version
 
@@ -41,14 +43,41 @@
 
     UILabel *message = [UILabel new];
     message.text = [settings_unsupported_message() stringByAppendingString:
-                    @"\n\nCyanide can't run here. Please uninstall it."];
+                    settings_unsupported_may_change()
+                        ? @"\n\nCyanide can't run on this device yet."
+                        : @"\n\nCyanide can't run here. Please uninstall it."];
     message.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
     message.adjustsFontForContentSizeCategory = YES;
     message.textColor = UIColor.secondaryLabelColor;
     message.textAlignment = NSTextAlignmentCenter;
     message.numberOfLines = 0;
 
-    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[ icon, title, message ]];
+    NSMutableArray<UIView *> *views = [@[ icon, title, message ] mutableCopy];
+    if (settings_unsupported_may_change()) {
+        // iOS 27: support is added per device/build. Let the owner hand a
+        // contributor exactly what is needed to fetch the right kernelcache
+        // (model, build, kernel version). Reads sysctls only; no kernel access.
+        UIButton *share = [UIButton buttonWithType:UIButtonTypeSystem];
+        UIButtonConfiguration *cfg = [UIButtonConfiguration tintedButtonConfiguration];
+        cfg.title = @"Share Device Info";
+        cfg.image = [UIImage systemImageNamed:@"square.and.arrow.up"];
+        cfg.imagePadding = 6;
+        share.configuration = cfg;
+        [share addTarget:self action:@selector(shareDeviceInfo:)
+        forControlEvents:UIControlEventTouchUpInside];
+
+        UILabel *hint = [UILabel new];
+        hint.text = @"Attach it to a \"Device profile request\" issue on "
+                     "GitHub so offsets for this device can be prepared.";
+        hint.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+        hint.adjustsFontForContentSizeCategory = YES;
+        hint.textColor = UIColor.tertiaryLabelColor;
+        hint.textAlignment = NSTextAlignmentCenter;
+        hint.numberOfLines = 0;
+        [views addObjectsFromArray:@[ share, hint ]];
+    }
+
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:views];
     stack.axis = UILayoutConstraintAxisVertical;
     stack.alignment = UIStackViewAlignmentCenter;
     stack.spacing = 12;
@@ -60,6 +89,17 @@
         [stack.trailingAnchor constraintEqualToAnchor:g.trailingAnchor],
         [stack.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor],
     ]];
+}
+
+- (void)shareDeviceInfo:(UIButton *)sender
+{
+    NSString *info = TerminusProberGenerateDeviceInfo();
+    UIActivityViewController *sheet =
+        [[UIActivityViewController alloc] initWithActivityItems:@[ info ]
+                                          applicationActivities:nil];
+    sheet.popoverPresentationController.sourceView = sender;
+    sheet.popoverPresentationController.sourceRect = sender.bounds;
+    [self presentViewController:sheet animated:YES completion:nil];
 }
 
 @end
@@ -98,6 +138,15 @@ configurationForConnectingSceneSession:(UISceneSession *)session
 @end
 
 int main(int argc, char * argv[]) {
+    // Persistent Terminus helper process: the same binary, no UIKit, owns the
+    // ANE/KRW and serves the narrow backend interface to the app process.
+    if (terminus_backend_helper_process_requested(argc, argv)) {
+        int helperStatus = 0;
+        @autoreleasepool {
+            helperStatus = terminus_backend_helper_process_main(argc, argv);
+        }
+        return helperStatus;
+    }
     @autoreleasepool {
         CyanideLanguageInstall();
     }

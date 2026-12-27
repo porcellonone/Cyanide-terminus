@@ -551,6 +551,8 @@
 		<string>Ключ уже существует</string>
 		<key>Language</key>
 		<string>Язык</string>
+		<key>Licenses</key>
+		<string>Лицензии</string>
 		<key>Language changed</key>
 		<string>Язык изменён</string>
 		<key>Lara</key>
@@ -625,6 +627,8 @@
 		<string>Для этого приложения не найден соответствующий контейнер.</string>
 		<key>Not a regular file.</key>
 		<string>Это не обычный файл.</string>
+		<key>Not yet available</key>
+		<string>Пока недоступно</string>
 		<key>Not Now</key>
 		<string>Не сейчас</string>
 		<key>Not Saved</key>
@@ -983,6 +987,8 @@
 		<string>Вверх ногами</string>
 		<key>Use Original</key>
 		<string>Использовать оригинал</string>
+		<key>Use the tweak packages for now</key>
+		<string>Пока используйте пакеты твиков</string>
 		<key>Use watchOS Range 99/23/10/6</key>
 		<string>Использовать диапазон watchOS 99/23/10/6</string>
 		<key>Verbose logging</key>

@@ -1,3 +1,8 @@
+// Part of Terminus, https://github.com/Revealer-team/Terminus
+// Copyright (C) 2026 Terminus contributors. License: GPL-3.0.
+// Modified for Cyanide since 2026-12-26. See PROVENANCE.txt and
+// LICENSE-Terminus-GPL-3.0.txt in Cyanide/terminus.
+
 #import <Foundation/Foundation.h>
 
 NS_ASSUME_NONNULL_BEGIN
@@ -57,6 +62,11 @@ typedef struct {
     size_t zeroTemplateSize;
     const char *zeroTemplateSHA256;
     uint32_t zeroMapCount;
+    // Low output plane write64_exact uses to reload the caller's procedure
+    // pointer. Zero keeps the default: 163 for the two-map H18 carrier, 165
+    // otherwise. iPhone14,5/24B156 pairs the H18 zero carrier with 165
+    // (main-sp+0xe0). From Terminus PR #27 by @ogt1rth.
+    uint32_t exactCallerProcedureLowPlane;
 } KRWTargetProfile;
 
 FOUNDATION_EXPORT const KRWTargetProfile *_Nullable

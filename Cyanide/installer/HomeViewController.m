@@ -7,6 +7,7 @@
 #import "../Localization/CyanideLanguage.h"
 #import "SourcesViewController.h"
 #import "../SettingsViewController.h"
+#import "../ios27_availability.h"
 #import "../tweaks/RepoTweaks.h"
 #import "../tweaks/remote_objc.h"
 #import "../LogTextView.h"
@@ -15,6 +16,10 @@ static NSString * const kGitHubIssuesURL = @"https://github.com/kolbicz/cyanide/
 static NSString * const kGitHubRepoURL   = @"https://github.com/kolbicz/cyanide";
 
 static const CGFloat kMargin = 20.0;
+
+// The Home tools are off until they work properly on every supported device.
+// Set to YES to bring them back.
+static const BOOL kHomeToolsAvailable = NO;
 
 @interface HomeViewController ()
 @property (nonatomic, strong) UIScrollView *scrollView;
@@ -428,44 +433,74 @@ static const CGFloat kMargin = 20.0;
     UIStackView *s = [self vstackInCard:card spacing:12.0];
 
     [s addArrangedSubview:[self sectionHeader:@"Tools"]];
+    if (!kHomeToolsAvailable) {
+        [s addArrangedSubview:[self bigActionButton:@"Packages"
+                                              sub:@"Use the tweak packages for now"
+                                             icon:@"shippingbox.fill"
+                                            color:UIColor.systemBlueColor
+                                              sel:@selector(openPackagesTab)]];
+    }
     // Only while there is no live or saved kernel access: then the tools can't
     // get it by themselves on A18/M4. Runs the exploit alone, with the log.
     // A local strong reference: the property is weak, so assigning the new
     // view to it directly released it before it was added (no row at all).
-    UIView *kernelRow = [self bigActionButton:@"Run Exploit"
-                                          sub:@"Kernel access for the tools"
-                                         icon:@"lock.open.fill"
-                                        color:UIColor.systemPurpleColor
-                                          sel:@selector(runExploit)];
+    UIView *kernelRow = [self toolButton:@"Run Exploit"
+                                     sub:@"Kernel access for the tools"
+                                    icon:@"lock.open.fill"
+                                   color:UIColor.systemPurpleColor
+                                     sel:@selector(runExploit)];
     kernelRow.hidden = settings_kernel_access_available();
     [s addArrangedSubview:kernelRow];
     self.kernelAccessRow = kernelRow;
-    [s addArrangedSubview:[self bigActionButton:@"Process Viewer"
-                                          sub:@"See and quit running processes"
-                                         icon:@"list.bullet.rectangle.fill"
-                                        color:UIColor.systemIndigoColor
-                                          sel:@selector(openProcessViewer)]];
-    [s addArrangedSubview:[self bigActionButton:@"File Browser"
-                                          sub:@"Browse files and edit plists"
-                                         icon:@"folder.fill"
-                                        color:UIColor.systemBlueColor
-                                          sel:@selector(openFileBrowser)]];
-    [s addArrangedSubview:[self bigActionButton:@"Daemon Manager"
-                                          sub:@"Turn system services off and on"
-                                         icon:@"gearshape.2.fill"
-                                        color:UIColor.systemTealColor
-                                          sel:@selector(openDaemons)]];
-    [s addArrangedSubview:[self bigActionButton:@"Cache Cleaner"
-                                          sub:@"Free space from app caches"
-                                         icon:@"trash.fill"
-                                        color:UIColor.systemCyanColor
-                                          sel:@selector(openCleaner)]];
-    [s addArrangedSubview:[self bigActionButton:@"System Info"
-                                          sub:@"Battery, uptime, kernel access, storage"
-                                         icon:@"info.circle.fill"
-                                        color:UIColor.systemGreenColor
-                                          sel:@selector(openSystemInfo)]];
+    [s addArrangedSubview:[self toolButton:@"Process Viewer"
+                                     sub:@"See and quit running processes"
+                                    icon:@"list.bullet.rectangle.fill"
+                                   color:UIColor.systemIndigoColor
+                                     sel:@selector(openProcessViewer)]];
+    [s addArrangedSubview:[self toolButton:@"File Browser"
+                                     sub:@"Browse files and edit plists"
+                                    icon:@"folder.fill"
+                                   color:UIColor.systemBlueColor
+                                     sel:@selector(openFileBrowser)]];
+    [s addArrangedSubview:[self toolButton:@"Daemon Manager"
+                                     sub:@"Turn system services off and on"
+                                    icon:@"gearshape.2.fill"
+                                   color:UIColor.systemTealColor
+                                     sel:@selector(openDaemons)]];
+    [s addArrangedSubview:[self toolButton:@"Cache Cleaner"
+                                     sub:@"Free space from app caches"
+                                    icon:@"trash.fill"
+                                   color:UIColor.systemCyanColor
+                                     sel:@selector(openCleaner)]];
+    [s addArrangedSubview:[self toolButton:@"System Info"
+                                     sub:@"Battery, uptime, kernel access, storage"
+                                    icon:@"info.circle.fill"
+                                   color:UIColor.systemGreenColor
+                                     sel:@selector(openSystemInfo)]];
     return card;
+}
+
+// A Tools row. While the tools are off it is dimmed, says so and ignores taps.
+- (UIView *)toolButton:(NSString *)title sub:(NSString *)sub icon:(NSString *)iconName color:(UIColor *)color sel:(SEL)sel
+{
+    return [self button:title sub:sub icon:iconName color:color sel:sel available:kHomeToolsAvailable];
+}
+
+- (UIView *)button:(NSString *)title sub:(NSString *)sub icon:(NSString *)iconName color:(UIColor *)color
+               sel:(SEL)sel available:(BOOL)available
+{
+    UIView *row = [self bigActionButton:title
+                                    sub:available ? sub : @"Not yet available"
+                                   icon:iconName
+                                  color:available ? color : UIColor.systemGrayColor
+                                    sel:sel];
+    if (!available) {
+        row.alpha = 0.55;
+        for (UIView *v in row.subviews) {
+            if ([v isKindOfClass:UIButton.class]) ((UIButton *)v).enabled = NO;
+        }
+    }
+    return row;
 }
 
 #pragma mark - Get Started
@@ -477,11 +512,12 @@ static const CGFloat kMargin = 20.0;
 
     [s addArrangedSubview:[self sectionHeader:@"Get Started"]];
 
-    [s addArrangedSubview:[self bigActionButton:@"Open QuickLoader"
-                                          sub:@"Run a local .js tweak file"
-                                         icon:@"bolt.fill"
-                                        color:UIColor.systemOrangeColor
-                                          sel:@selector(openQuickLoader)]];
+    [s addArrangedSubview:[self button:@"Open QuickLoader"
+                                   sub:@"Run a local .js tweak file"
+                                  icon:@"bolt.fill"
+                                 color:UIColor.systemOrangeColor
+                                   sel:@selector(openQuickLoader)
+                             available:!ios27_unavailable_key(kSettingsQuickLoaderEnabled)]];
     if (repotweaks_sources_enabled()) {
         [s addArrangedSubview:[self bigActionButton:@"Add a Source"
                                               sub:@"Browse and install JS tweaks from repos"

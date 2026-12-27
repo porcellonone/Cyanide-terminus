@@ -1,11 +1,14 @@
 blank_issues_enabled: false
 contact_links:
   - name: Latest Release
-    url: https://github.com/zeroxjf/cyanide/releases/latest
+    url: https://github.com/kolbicz/Cyanide-terminus/releases
     about: Install the newest IPA before reporting a bug.
-  - name: README and Supported Versions
-    url: https://github.com/zeroxjf/cyanide#readme
-    about: Check install notes, supported devices, credits, and known target ranges.
+  - name: README and Supported Devices
+    url: https://github.com/kolbicz/Cyanide-terminus#readme
+    about: Check install notes, supported devices and builds, and credits.
+  - name: Adding a device (offsets)
+    url: https://github.com/kolbicz/Cyanide-terminus/blob/main/CONTRIBUTING-offsets.md
+    about: How device profiles are made, submitted and verified.
   - name: Search Existing Issues
-    url: https://github.com/zeroxjf/cyanide/issues?q=is%3Aissue
-    about: See whether your bug or feature request has already been reported.
+    url: https://github.com/kolbicz/Cyanide-terminus/issues?q=is%3Aissue
+    about: See whether your bug, device or feature has already been reported.

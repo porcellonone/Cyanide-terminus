@@ -770,7 +770,7 @@ static bool pm_vnode_name(uint64_t vp, char *out, size_t cap) {
 // filesystem) — classifiers must substring-match, not prefix-match.
 static bool pm_exe_path_for_proc(uint64_t proc, char *buf, size_t buflen) {
     if (!off_proc_p_textvp || !off_vnode_v_name || !off_vnode_v_parent) return false;
-    uint64_t vp = xpaci(kread64(proc + off_proc_p_textvp));
+    uint64_t vp = kptr_strip(kread64(proc + off_proc_p_textvp));
     if (!procmgr_is_kern_ptr(vp)) return false;
 
     char comps[24][65];
@@ -781,7 +781,7 @@ static bool pm_exe_path_for_proc(uint64_t proc, char *buf, size_t buflen) {
         if (ksafe_available() && !kaddr_is_mapped(vp, 0xd0)) break;
         char name[65] = {0};
         pm_vnode_name(vp, name, sizeof(name));
-        uint64_t parent = xpaci(kread64(vp + off_vnode_v_parent));
+        uint64_t parent = kptr_strip(kread64(vp + off_vnode_v_parent));
         if (parent == vp || !procmgr_is_kern_ptr(parent)) break;   // filesystem root
         if (name[0] && nc < 24) {
             strncpy(comps[nc], name, 64);
@@ -2204,7 +2204,7 @@ grow:   // (re)grow the 32MB perturbation region and take fresh F1/F2 refs
     // Ascending one-at-a-time scan: the FIRST balance match stops the scan
     // immediately — nothing past it is ever dereferenced (see header comment).
     for (; to + 8 <= taskScan; to += 8) {
-        uint64_t cand = xpaci(*(uint64_t *)(tb + to));
+        uint64_t cand = kptr_strip(*(uint64_t *)(tb + to));
         if (!pm_same_band(cand, task)) continue;            // cheap pre-filter
         if (!kaddr_is_mapped(cand, LEDGER_SCAN)) continue;  // THE safety gate
         kreadbuf(cand, lb, LEDGER_SCAN);
@@ -3004,7 +3004,7 @@ int procmgr_kill(int pid, const char *expectedComm, uint64_t expectedKproc) {
     // Same technique as crash_process(): corrupt the first thread's saved-state
     // stack pointer so the process faults and is killed by the kernel.
     uint64_t upcb = kread64(threads + off_thread_machine_upcb);
-    upcb = xpaci(upcb);
+    upcb = kptr_strip(upcb);
     uint64_t state = upcb + off_arm_saved_state_uss_ss_64;
     uint64_t spAddr = state + offsetof(struct arm_saved_state64, sp);
     if (ksafe_available() && !kaddr_is_mapped(spAddr, 8)) {
@@ -3023,7 +3023,7 @@ int crash_process(const char* name) {
     uint64_t threads = kread64(task + off_task_threads_next);
     
     uint64_t upcb = kread64(threads + off_thread_machine_upcb);
-    upcb = xpaci(upcb);
+    upcb = kptr_strip(upcb);
     
     uint64_t state = upcb + off_arm_saved_state_uss_ss_64;
     

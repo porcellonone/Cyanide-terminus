@@ -184,7 +184,7 @@ int escape_sbx_demo2_in_session(void) {
 
     char token[0x4000];
     memset(token, 0, 0x4000);
-    if (!remote_read(tokenRemote, token, 0x4000)) {
+    if (!remote_read_string(tokenRemote, token, sizeof(token))) {
         do_remote_call_stable(100, "free", tokenRemote, 0, 0, 0, 0, 0, 0, 0);
         return -1;
     }

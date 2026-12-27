@@ -551,6 +551,8 @@
 		<string>มีคีย์นี้อยู่แล้ว</string>
 		<key>Language</key>
 		<string>ภาษา</string>
+		<key>Licenses</key>
+		<string>ใบอนุญาต</string>
 		<key>Language changed</key>
 		<string>เปลี่ยนภาษาแล้ว</string>
 		<key>Lara</key>
@@ -625,6 +627,8 @@
 		<string>ไม่พบคอนเทนเนอร์ที่ตรงกับแอปนี้</string>
 		<key>Not a regular file.</key>
 		<string>ไม่ใช่ไฟล์ปกติ</string>
+		<key>Not yet available</key>
+		<string>ยังไม่พร้อมใช้งาน</string>
 		<key>Not Now</key>
 		<string>ไม่ใช่ตอนนี้</string>
 		<key>Not Saved</key>
@@ -983,6 +987,8 @@
 		<string>กลับหัว</string>
 		<key>Use Original</key>
 		<string>ใช้ต้นฉบับ</string>
+		<key>Use the tweak packages for now</key>
+		<string>ใช้แพ็กเกจ tweak ไปก่อน</string>
 		<key>Use watchOS Range 99/23/10/6</key>
 		<string>ใช้ช่วง watchOS 99/23/10/6</string>
 		<key>Verbose logging</key>

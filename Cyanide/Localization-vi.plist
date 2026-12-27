@@ -551,6 +551,8 @@
 		<string>Khóa đã tồn tại</string>
 		<key>Language</key>
 		<string>Ngôn ngữ</string>
+		<key>Licenses</key>
+		<string>Giấy phép</string>
 		<key>Language changed</key>
 		<string>Đã đổi ngôn ngữ</string>
 		<key>Lara</key>
@@ -625,6 +627,8 @@
 		<string>Không tìm thấy vùng chứa tương ứng với ứng dụng này.</string>
 		<key>Not a regular file.</key>
 		<string>Đây không phải tệp thông thường.</string>
+		<key>Not yet available</key>
+		<string>Chưa khả dụng</string>
 		<key>Not Now</key>
 		<string>Để sau</string>
 		<key>Not Saved</key>
@@ -983,6 +987,8 @@
 		<string>Lật ngược</string>
 		<key>Use Original</key>
 		<string>Dùng bản gốc</string>
+		<key>Use the tweak packages for now</key>
+		<string>Tạm thời hãy dùng các gói tweak</string>
 		<key>Use watchOS Range 99/23/10/6</key>
 		<string>Dùng phạm vi watchOS 99/23/10/6</string>
 		<key>Verbose logging</key>

@@ -551,6 +551,8 @@
 		<string>المفتاح موجود بالفعل</string>
 		<key>Language</key>
 		<string>اللغة</string>
+		<key>Licenses</key>
+		<string>التراخيص</string>
 		<key>Language changed</key>
 		<string>تم تغيير اللغة</string>
 		<key>Lara</key>
@@ -625,6 +627,8 @@
 		<string>لم يُعثر على حاوية مطابقة لهذا التطبيق.</string>
 		<key>Not a regular file.</key>
 		<string>هذا ليس ملفًا عاديًا.</string>
+		<key>Not yet available</key>
+		<string>غير متاح بعد</string>
 		<key>Not Now</key>
 		<string>ليس الآن</string>
 		<key>Not Saved</key>
@@ -983,6 +987,8 @@
 		<string>مقلوب رأسًا على عقب</string>
 		<key>Use Original</key>
 		<string>استخدام الأصل</string>
+		<key>Use the tweak packages for now</key>
+		<string>استخدم حزم التعديلات في الوقت الحالي</string>
 		<key>Use watchOS Range 99/23/10/6</key>
 		<string>استخدام نطاق watchOS ‏99/23/10/6</string>
 		<key>Verbose logging</key>

@@ -551,6 +551,8 @@
 		<string>キーはすでに存在します</string>
 		<key>Language</key>
 		<string>言語</string>
+		<key>Licenses</key>
+		<string>ライセンス</string>
 		<key>Language changed</key>
 		<string>言語を変更しました</string>
 		<key>Lara</key>
@@ -625,6 +627,8 @@
 		<string>このアプリに対応するコンテナが見つかりませんでした。</string>
 		<key>Not a regular file.</key>
 		<string>通常のファイルではありません。</string>
+		<key>Not yet available</key>
+		<string>まだ利用できません</string>
 		<key>Not Now</key>
 		<string>今はしない</string>
 		<key>Not Saved</key>
@@ -983,6 +987,8 @@
 		<string>上下逆</string>
 		<key>Use Original</key>
 		<string>オリジナルを使う</string>
+		<key>Use the tweak packages for now</key>
+		<string>今は Tweak パッケージを使用してください</string>
 		<key>Use watchOS Range 99/23/10/6</key>
 		<string>watchOS範囲99/23/10/6を使用</string>
 		<key>Verbose logging</key>

@@ -18,6 +18,26 @@
     "iphone18,2-24A446": {
       "allproc": "0xfffffe000b79c840",
       "source": "XPF on the exact iPhone18,2 27.0.1 24A446 kernelcache"
+    },
+    "iphone18,3-24A446": {
+      "allproc": "0xfffffe000b79c840",
+      "source": "Shared with iPhone18,2 / 24A446 (identical kernelcache, sha256 349c4692a6a85df0d396681f28d2d48dc04b95c6d60df0f94d84501e3d0c57e3)"
+    },
+    "iphone18,4-24B156": {
+      "allproc": "0xfffffe000b854940",
+      "source": "Fluidity PR #4; also ported by rcfinder from iPhone18,3 / 24B156 on the exact iPhone18,4 27.2.1 24B156 kernelcache, sha256 d284712467acb0d3f1b1235121078fc523eddda8db8a508d6622f1a93c359270"
+    },
+    "iphone16,1-24A446": {
+      "allproc": "0xfffffff00b31da48",
+      "source": "Shared with iPhone16,2 / 24A446 (identical kernelcache, sha256 71d3232aff357cf0...feea6f243); host_statistics64 data-window follower, Terminus PR #33"
+    },
+    "iphone17,1-24A446": {
+      "allproc": "0xfffffff00b790280",
+      "source": "shutdownwait xref walk (PR #10) on the exact iPhone17,1 27.0.1 24A446 kernelcache, sha256 fa07057bf34f33af1ec26681ad0c87c13e5aaa548a300740eddb0e92876e5f95; also ported by rcfinder from iPhone18,2 and iPhone12,3"
+    },
+    "iphone17,2-24A446": {
+      "allproc": "0xfffffff00b790280",
+      "source": "Shared with iPhone17,1 / 24A446 (identical kernelcache, sha256 fa07057bf34f33af1ec26681ad0c87c13e5aaa548a300740eddb0e92876e5f95)"
     }
   }
 }

@@ -933,6 +933,65 @@ int sbcustomizer_set_dock_labels_in_session(bool show, bool mayForceShowLabels)
     return set_dock_icon_labels(iconCtrl, show, mayForceShowLabels);
 }
 
+// The widget-page layout path has been tied to SpringBoard WebCore MTE
+// resprings on this target. The user has no Home Screen widgets; keep the
+// icon-grid resize only and do not touch the separate widget-page location.
+static const bool kSBCWidgetPageLayoutEnabled = false;
+
+// iOS 26+: pages with widgets can use a location of their own, with its own
+// layout configuration. Without this they lay out in the stock grid.
+static void patch_widget_page_layout(uint64_t provider, int cols, int rows, bool hideLabels)
+{
+    uint64_t loc = r_cfstr("SBIconLocationRootWithWidgets");
+    if (!loc || !r_responds(provider, "layoutForIconLocation:")) return;
+    uint64_t cfg = try_msg0(r_msg2(provider, "layoutForIconLocation:", loc, 0, 0, 0),
+                            "layoutConfiguration");
+    if (!r_is_objc_ptr(cfg) || !r_responds(cfg, "setNumberOfPortraitColumns:") ||
+        !r_responds(cfg, "setNumberOfPortraitRows:")) {
+        printf("[SBC] hs: no separate layout for pages with widgets\n");
+        return;
+    }
+    r_msg2(cfg, "setNumberOfPortraitColumns:", (uint64_t)cols, 0, 0, 0);
+    r_msg2(cfg, "setNumberOfPortraitRows:", (uint64_t)rows, 0, 0, 0);
+    if (hideLabels && r_responds(cfg, "setShowsLabels:"))
+        r_msg2(cfg, "setShowsLabels:", 0, 0, 0, 0);
+    printf("[SBC] hs: widget pages cols=%d rows=%d\n", cols, rows);
+}
+
+// iOS 26+: a page SpringBoard adds later gets its capacity from the root
+// folder's listGridSize, which has no setter. Write the field itself, but only
+// if it holds exactly what the getter returns: that proves the offset.
+static void patch_new_page_grid(uint64_t mgr, int cols, int rows)
+{
+    uint64_t folder = try_msg0(mgr, "rootFolder");
+    if (!folder) folder = try_msg0(try_msg0(mgr, "rootFolderController"), "folder");
+    if (!r_is_objc_ptr(folder) || !r_responds(folder, "listGridSize")) {
+        printf("[SBC] new pages: no listGridSize; they keep the stock grid\n");
+        return;
+    }
+    uint32_t current = (uint32_t)r_msg2(folder, "listGridSize", 0, 0, 0, 0);
+    if (!r_last_call_ok()) return;
+    uint32_t wanted = ((uint32_t)rows << 16) | (uint32_t)cols;
+    if (current == wanted) return;
+
+    uint64_t cls = r_dlsym_call(R_TIMEOUT, "object_getClass", folder, 0, 0, 0, 0, 0, 0, 0);
+    uint64_t name = cls ? r_alloc_str("listGridSize") : 0;
+    uint64_t ivar = name ? r_dlsym_call(R_TIMEOUT, "class_getInstanceVariable",
+                                        cls, name, 0, 0, 0, 0, 0, 0) : 0;
+    if (name) r_free(name);
+    uint64_t offset = ivar ? r_dlsym_call(R_TIMEOUT, "ivar_getOffset", ivar, 0, 0, 0, 0, 0, 0, 0) : 0;
+    uint32_t field = 0;
+    if (offset < 8 || offset > 0x1000 || (offset & 1) ||
+        !remote_read(folder + offset, &field, sizeof(field)) || field != current) {
+        printf("[SBC] new pages: listGridSize field not confirmed (offset=0x%llx); not written\n", offset);
+        return;
+    }
+    bool ok = remote_write(folder + offset, &wanted, sizeof(wanted));
+    uint32_t after = (uint32_t)r_msg2(folder, "listGridSize", 0, 0, 0, 0);
+    printf("[SBC] new pages: listGridSize 0x%x -> 0x%x%s\n", current, after,
+           ok && after == wanted ? "" : " (NOT verified)");
+}
+
 // True when at least one lever took the grid: the layout configuration
 // (call completed) or at least one page model (read back).
 static bool patch_homescreen_grid(uint64_t iconCtrl, int cols, int rows, bool hideLabels)
@@ -983,11 +1042,16 @@ static bool patch_homescreen_grid(uint64_t iconCtrl, int cols, int rows, bool hi
         if (hideLabels) {
             set_shows_labels_for_location(provider, "SBIconLocationFolder", false);
         }
+        if (kSBCWidgetPageLayoutEnabled &&
+            [[NSProcessInfo processInfo] operatingSystemVersion].majorVersion >= 26)
+            patch_widget_page_layout(provider, cols, rows, hideLabels);
     } else {
         printf("[SBC] hs: nil listLayoutProvider\n");
     }
 
     int pages = patch_homescreen_list_models_v3(mgr, cols, rows);
+    if (pages > 0 && [[NSProcessInfo processInfo] operatingSystemVersion].majorVersion >= 26)
+        patch_new_page_grid(mgr, cols, rows);
     if (!providerOK && pages == 0) printf("[SBC] hs: no lever took the new grid\n");
     return providerOK || pages > 0;
 }

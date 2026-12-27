@@ -549,6 +549,8 @@
 		<string>Schlüssel vorhanden</string>
 		<key>Language</key>
 		<string>Sprache</string>
+		<key>Licenses</key>
+		<string>Lizenzen</string>
 		<key>Language changed</key>
 		<string>Sprache geändert</string>
 		<key>Lara</key>
@@ -631,6 +633,8 @@
 		<string>Nicht unterstützt</string>
 		<key>Not a regular file.</key>
 		<string>Keine reguläre Datei.</string>
+		<key>Not yet available</key>
+		<string>Noch nicht verfügbar</string>
 		<key>OK</key>
 		<string>OK</string>
 		<key>On Disk</key>
@@ -981,6 +985,8 @@
 		<string>Kopfüber</string>
 		<key>Use Original</key>
 		<string>Original verwenden</string>
+		<key>Use the tweak packages for now</key>
+		<string>Nutze vorerst die Tweak-Pakete</string>
 		<key>Use watchOS Range 99/23/10/6</key>
 		<string>watchOS-Bereich 99/23/10/6 verwenden</string>
 		<key>Verbose logging</key>

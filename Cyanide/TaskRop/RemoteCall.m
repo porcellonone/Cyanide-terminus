@@ -4,6 +4,10 @@
 //
 //  Created by seo on 3/29/26.
 //
+//  Parts of this file adapt Terminus code, which remains under GPL-3.0.
+//  Copyright (C) 2026 Terminus contributors. Adapted since 2026-12-26.
+//  See Cyanide/terminus/NOTICE-Terminus.txt.
+//
 
 #import <Foundation/Foundation.h>
 #import <mach/mach.h>
@@ -947,6 +951,24 @@ void remote_call_clear_duo_session(void) {
 
 bool remote_call_duo_session_active(void) {
     return atomic_load_explicit(&g_rc_duo_active, memory_order_acquire);
+}
+
+bool remote_call_duo_session_lost(bool *restarted) {
+    if (!remote_call_duo_session_active() || krw_duo_general_session_active())
+        return false;
+    if (restarted)
+        *restarted = krw_duo_general_session_loss() ==
+            KRWDuoSessionLossRestarted;
+    return true;
+}
+
+bool remote_call_run_main_loop(unsigned milliseconds) {
+    if (!remote_call_duo_session_active()) return false;
+    NSError *error = nil;
+    if (krw_duo_general_run_loop(milliseconds, &error)) return true;
+    printf("[DUO] run loop for %u ms failed: %s\n", milliseconds,
+           error.localizedDescription.UTF8String ?: "unknown");
+    return false;
 }
 static uint64_t g_rc_total_calls = 0;
 
@@ -4480,6 +4502,23 @@ bool remote_read(uint64_t src, void *dst, uint64_t size)
     bool res = remote_read_internal(src, dst, size);
     pthread_mutex_unlock(&g_universal_ipc_mutex);
     return res;
+}
+
+bool remote_read_string(uint64_t src, char *dst, size_t dstSize)
+{
+    if (!dst || dstSize == 0) return false;
+    dst[0] = '\0';
+    if (!src) return false;
+    uint64_t length = do_remote_call_stable(1000, "strlen",
+                                            src, 0, 0, 0, 0, 0, 0, 0);
+    if (!remote_call_last_call_ok()) return false;
+    if (length > dstSize - 1) length = dstSize - 1;
+    if (length && !remote_read(src, dst, length)) {
+        dst[0] = '\0';
+        return false;
+    }
+    dst[length] = '\0';
+    return true;
 }
 
 bool remote_read_internal(uint64_t src, void *dst, uint64_t size)

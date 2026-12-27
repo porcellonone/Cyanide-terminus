@@ -1,3 +1,8 @@
+// Part of Terminus, https://github.com/Revealer-team/Terminus
+// Copyright (C) 2026 Terminus contributors. License: GPL-3.0.
+// Modified for Cyanide since 2026-12-26. See PROVENANCE.txt and
+// LICENSE-Terminus-GPL-3.0.txt in Cyanide/terminus.
+
 #import "duo_worker_io.h"
 #import "duo_milestone.h"
 #import "offsets_24a94425.h"
@@ -47,6 +52,14 @@ enum { kDuoWorkerMaxWrite = 0x200 };
 
 static const uint64_t kDuoWorkerTROStackSlot = UINT64_C(0x128);
 static const uint64_t kDuoWorkerTROMaskSlot = UINT64_C(0x138);
+
+/* The kernel watchdog panics after about 91 seconds without watchdogd
+ * checkins. Controller-side helper waits must stay well below that so a
+ * stalled helper can return an error and quarantine the target instead of
+ * leaving the device to the watchdog. */
+static const unsigned kRCDuoWorkerHelperTimeoutMs = 45000;
+static const unsigned kRCDuoWorkerScriptQuiesceTimeoutMs = 30000;
+static const unsigned kRCDuoWorkerSocketTimeoutSeconds = 45;
 
 _Static_assert(sizeof(RCDuoTROPostWakePlan) == 64,
                "TRO post-wake plan wire layout changed");
@@ -191,7 +204,7 @@ static BOOL RCIOTransferTimedNonblocking(int fd, void *buffer, size_t size,
 }
 
 static void RCIOSetSocketOptions(int fd) {
-    struct timeval timeout = {.tv_sec = 300};
+    struct timeval timeout = {.tv_sec = kRCDuoWorkerSocketTimeoutSeconds};
     int noSigpipe = 1;
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
     setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
@@ -471,8 +484,10 @@ BOOL RCDuoWorkerIOTROBegin(RCDuoWorkerIO *io,
     };
     fprintf(stderr, "RC DUO WORKER_IO script_send seq=%u state=begin\n",
             request.sequence);
-    BOOL sent = RCIOTransfer(io->fd, &request, sizeof(request), YES) &&
-        RCIOTransfer(io->fd, (void *)plan, sizeof(*plan), YES);
+    BOOL sent = RCIOTransferTimedNonblocking(
+            io->fd, &request, sizeof(request), YES, 5000) &&
+        RCIOTransferTimedNonblocking(
+            io->fd, (void *)plan, sizeof(*plan), YES, 5000);
     fprintf(stderr, "RC DUO WORKER_IO script_send seq=%u sent=%d\n",
             request.sequence, sent);
     if (!sent) {
@@ -484,7 +499,8 @@ BOOL RCDuoWorkerIOTROBegin(RCDuoWorkerIO *io,
     io->pendingScriptSequence = request.sequence;
     RCDuoWorkerReply reply = {0};
     BOOL received = RCIOTransferTimedNonblocking(
-        io->fd, &reply, sizeof(reply), NO, 180000);
+        io->fd, &reply, sizeof(reply), NO,
+        kRCDuoWorkerHelperTimeoutMs);
     fprintf(stderr,
         "RC DUO WORKER_IO script_owner_ack seq=%u received=%d status=%d mode=socket-frame errno=%d\n",
         request.sequence, received, reply.status, received ? 0 : errno);
@@ -526,7 +542,8 @@ BOOL RCDuoWorkerIOTROFinish(RCDuoWorkerIO *io,
     uint64_t started = RCIOMonotonicMilliseconds();
     RCDuoWorkerTROResultFrame frame = {0};
     BOOL received = RCIOTransferTimedNonblocking(
-        io->fd, &frame, sizeof(frame), NO, 180000);
+        io->fd, &frame, sizeof(frame), NO,
+        kRCDuoWorkerHelperTimeoutMs);
     BOOL valid = received && frame.magic == kDuoWorkerTROResultMagic &&
         frame.sequence == sequence;
     int status = valid ? frame.status : KRWStatusPrimitiveFailed;
@@ -601,7 +618,8 @@ static BOOL RCIOWaitPostWakeCompletion(RCDuoWorkerIO *io,
     uint64_t started = RCIOMonotonicMilliseconds();
     RCDuoWorkerTROResultFrame frame = {0};
     BOOL received = RCIOTransferTimedNonblocking(
-        io->fd, &frame, sizeof(frame), NO, 180000);
+        io->fd, &frame, sizeof(frame), NO,
+        kRCDuoWorkerHelperTimeoutMs);
     BOOL valid = received && frame.magic == kDuoWorkerTROResultMagic &&
         frame.sequence == sequence && frame.result.phase == expectedPhase;
     int status = valid ? frame.status : KRWStatusPrimitiveFailed;
@@ -780,7 +798,7 @@ static int RCIOWorkerRestorePostWake(
         if (status != KRWStatusOK && finalStatus == KRWStatusOK)
             finalStatus = status;
     }
-    int quiesceStatus = krw_transport_quiesce(180000);
+    int quiesceStatus = krw_transport_quiesce(kRCDuoWorkerScriptQuiesceTimeoutMs);
     fprintf(stderr,
         "RC DUO WORKER_IO post_wake_restore_quiesce status=%d\n",
         quiesceStatus);
@@ -873,7 +891,7 @@ static BOOL RCIOWorkerTROScript(
             "RC DUO WORKER_IO script_start=TIMEOUT seq=%u\n",
             request->sequence);
         int restoreStatus = krw_kwrite64_exact(plan.dummyMutex, 0);
-        int drainStatus = krw_transport_quiesce(180000);
+        int drainStatus = krw_transport_quiesce(kRCDuoWorkerScriptQuiesceTimeoutMs);
         fprintf(stderr,
             "RC DUO WORKER_IO script_start_recovery restore=%d drain=%d\n",
             restoreStatus, drainStatus);
@@ -988,7 +1006,7 @@ static BOOL RCIOWorkerTROScript(
     if (status != KRWStatusOK) goto complete;
     result.flags |= RCDuoTROResultOwnerless;
     result.phase = 7;
-    status = krw_transport_quiesce(180000);
+    status = krw_transport_quiesce(kRCDuoWorkerScriptQuiesceTimeoutMs);
     fprintf(stderr,
         "RC DUO WORKER_IO script_quiesce status=%d\n", status);
     if (status == KRWStatusOK) result.flags |= RCDuoTROResultQuiesced;
@@ -1077,7 +1095,7 @@ release_mutex:
     }
     result.flags |= RCDuoTROResultOwnerless;
     result.phase = 7;
-    status = krw_transport_quiesce(180000);
+    status = krw_transport_quiesce(kRCDuoWorkerScriptQuiesceTimeoutMs);
     fprintf(stderr,
         "RC DUO WORKER_IO script_quiesce status=%d\n", status);
     if (status == KRWStatusOK) result.flags |= RCDuoTROResultQuiesced;
@@ -1116,7 +1134,8 @@ complete:;
     // AST_GUARD. The socket is kept nonblocking throughout this parked-helper
     // interval so a lost frame cannot strand either process in sbwait.
     if (!RCIOWorkerWaitCommandFrame(client, request->sequence,
-                                    RCDuoWorkerCommandTrigger, 120000)) {
+                                    RCDuoWorkerCommandTrigger,
+                                    kRCDuoWorkerScriptQuiesceTimeoutMs)) {
         result.phase = 9;
         result.flags &= ~RCDuoTROResultQuiesced;
         finalStatus = RCIOWorkerRestorePostWake(&plan.postWake, o);
@@ -1140,7 +1159,7 @@ complete:;
         finalStatus);
     if (finalStatus == KRWStatusOK) {
         result.flags |= RCDuoTROResultTriggered;
-        finalStatus = krw_transport_quiesce(180000);
+        finalStatus = krw_transport_quiesce(kRCDuoWorkerScriptQuiesceTimeoutMs);
         fprintf(stderr,
             "RC DUO WORKER_IO post_wake_trigger_quiesce status=%d\n",
             finalStatus);
@@ -1155,7 +1174,7 @@ complete:;
     // the controller can unwind the three temporary target words.
     BOOL restoreCommand = RCIOWorkerWaitCommandFrame(
         client, request->sequence,
-        RCDuoWorkerCommandRestore, 120000);
+        RCDuoWorkerCommandRestore, kRCDuoWorkerScriptQuiesceTimeoutMs);
     result.phase = 9;
     result.flags &= ~RCDuoTROResultQuiesced;
     finalStatus = RCIOWorkerRestorePostWake(&plan.postWake, o);
@@ -1328,7 +1347,7 @@ void RCDuoWorkerIOServer(void) {
                 break;
             case RCDuoWorkerOpQuiesce:
                 if (!request.address && !request.value && !request.length)
-                    reply.status = krw_transport_quiesce(180000);
+                    reply.status = krw_transport_quiesce(kRCDuoWorkerScriptQuiesceTimeoutMs);
                 break;
             case RCDuoWorkerOpReadSessionBegin:
                 if (!request.address && !request.value && !request.length) {
@@ -1368,7 +1387,7 @@ void RCDuoWorkerIOServer(void) {
             sessionEnd, krw_last_error().UTF8String ?: "unknown");
     }
     if (usedCarrier && !terminalScript) {
-        int drain = krw_transport_quiesce(180000);
+        int drain = krw_transport_quiesce(kRCDuoWorkerScriptQuiesceTimeoutMs);
         fprintf(stderr, "RC DUO WORKER_IO final_quiesce=%d\n", drain);
     }
     close(client);

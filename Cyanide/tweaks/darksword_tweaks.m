@@ -5,6 +5,7 @@
 #import "darksword_tweaks.h"
 #import "remote_objc.h"
 #import "../TaskRop/RemoteCall.h"
+#import "../kexploit/terminus_backend.h"
 #import <Foundation/Foundation.h>
 #import <stdio.h>
 #import <string.h>
@@ -20,6 +21,18 @@
 static int ds_ios_major_version(void)
 {
     return (int)[[NSProcessInfo processInfo] operatingSystemVersion].majorVersion;
+}
+
+// The A13/24B156 App Library path is remote-call bound (the measured run spent
+// 210 s and 74 remote calls in it). There the SpringBoardHome selectors below
+// are verified to exist, and the plural trailing-controller setters are absent,
+// so skip the per-selector respondsToSelector: probes. Other iOS 27 targets keep
+// the original guarded path.
+static bool ds_use_applib_a13_fastpath(void)
+{
+    if (ds_ios_major_version() < 27) return false;
+    return terminus_backend_target_supported() &&
+           !terminus_backend_launchd_remote_call_supported();
 }
 
 #pragma mark - Undo journal
@@ -196,7 +209,8 @@ static void ds_read_class_name(uint64_t obj, char *out, size_t outLen)
     if (!name) return;
     uint64_t heap = r_dlsym_call(R_TIMEOUT, "strdup", name, 0, 0, 0, 0, 0, 0, 0);
     if (!heap) return;
-    if (remote_read(heap, out, outLen - 1)) out[outLen - 1] = '\0';
+    if (!remote_read_string(heap, out, outLen))
+        snprintf(out, outLen, "%s", "<none>");
     r_free(heap);
 }
 
@@ -207,15 +221,74 @@ static void ds_log_target(const char *label, uint64_t obj)
     printf("[DST:APPLIB]   %-24s obj=0x%llx class=%s\n", label, obj, cls);
 }
 
+typedef struct {
+    uint64_t cls;
+    int pid;
+    uint64_t generation;
+    char name[64];
+    uint64_t offset;
+} DSIvarCacheEntry;
+
+typedef struct {
+    int pid;
+    uint64_t generation;
+    char name[64];
+    uint64_t targetName;
+} DSIvarNameCacheEntry;
+
+static DSIvarCacheEntry gDSIvarCache[96];
+static int gDSIvarCacheNext = 0;
+static DSIvarNameCacheEntry gDSIvarNameCache[64];
+static int gDSIvarNameCacheNext = 0;
+
+// Keep one target-side string per ivar name instead of malloc/free + remote
+// string-write on every poke. The entry is scoped to the target process
+// generation so a respring cannot reuse a stale pointer.
+static uint64_t ds_ivar_name_ptr(const char *name)
+{
+    if (!name) return 0;
+    size_t len = strlen(name);
+    if (len >= sizeof(gDSIvarNameCache[0].name)) return 0;
+    int pid = remote_call_current_pid();
+    uint64_t gen = remote_call_current_process_generation();
+    for (int i = 0; i < 64; i++) {
+        if (gDSIvarNameCache[i].targetName &&
+            gDSIvarNameCache[i].pid == pid &&
+            gDSIvarNameCache[i].generation == gen &&
+            strcmp(gDSIvarNameCache[i].name, name) == 0) {
+            return gDSIvarNameCache[i].targetName;
+        }
+    }
+    uint64_t ptr = r_alloc_str(name);
+    if (!ptr) return 0;
+    DSIvarNameCacheEntry *e = &gDSIvarNameCache[gDSIvarNameCacheNext];
+    gDSIvarNameCacheNext = (gDSIvarNameCacheNext + 1) % 64;
+    e->pid = pid;
+    e->generation = gen;
+    memcpy(e->name, name, len + 1);
+    e->targetName = ptr;
+    return ptr;
+}
+
 static uint64_t ds_resolve_ivar_target(uint64_t obj, uint64_t cls, const char *name)
 {
     if (!r_is_objc_ptr(obj) || !r_is_objc_ptr(cls) || !name) return 0;
 
-    uint64_t nameMem = r_alloc_str(name);
+    int pid = remote_call_current_pid();
+    uint64_t gen = remote_call_current_process_generation();
+    size_t len = strlen(name);
+    for (int i = 0; i < 96; i++) {
+        DSIvarCacheEntry *e = &gDSIvarCache[i];
+        if (e->offset && e->cls == cls && e->pid == pid &&
+            e->generation == gen && strcmp(e->name, name) == 0) {
+            return obj + e->offset;
+        }
+    }
+
+    uint64_t nameMem = ds_ivar_name_ptr(name);
     if (!nameMem) return 0;
     uint64_t ivar = r_dlsym_call(100, "class_getInstanceVariable",
                                  cls, nameMem, 0, 0, 0, 0, 0, 0);
-    r_free(nameMem);
     if (!ivar) {
         printf("[DST]   %s: ivar not found\n", name);
         return 0;
@@ -226,6 +299,15 @@ static uint64_t ds_resolve_ivar_target(uint64_t obj, uint64_t cls, const char *n
     if (!offset) {
         printf("[DST]   %s: offset=0\n", name);
         return 0;
+    }
+    if (len < sizeof(gDSIvarCache[0].name)) {
+        DSIvarCacheEntry *e = &gDSIvarCache[gDSIvarCacheNext];
+        gDSIvarCacheNext = (gDSIvarCacheNext + 1) % 96;
+        e->cls = cls;
+        e->pid = pid;
+        e->generation = gen;
+        memcpy(e->name, name, len + 1);
+        e->offset = offset;
     }
     return obj + offset;
 }
@@ -249,12 +331,11 @@ static bool ds_poke_bool_ivar(uint64_t obj, uint64_t cls, const char *name, bool
 {
     if (!r_is_objc_ptr(obj) || !r_is_objc_ptr(cls) || !name) return false;
 
-    uint64_t nameMem = r_alloc_str(name);
+    uint64_t nameMem = ds_ivar_name_ptr(name);
     uint64_t ivar = nameMem
         ? r_dlsym_call(100, "class_getInstanceVariable",
                        cls, nameMem, 0, 0, 0, 0, 0, 0)
         : 0;
-    r_free(nameMem);
     if (!ivar) return false;
 
     // Only write actual Objective-C BOOL/bool ivars. This avoids treating a
@@ -346,6 +427,16 @@ static bool ds_disable_app_library_flags_on_target(uint64_t obj, const char *tag
 static bool ds_set_trailing_controllers(uint64_t obj, uint64_t value, const char *tag)
 {
     if (!r_is_objc_ptr(obj)) return false;
+
+    if (ds_use_applib_a13_fastpath()) {
+        uint64_t cls = ds_object_class(obj);
+        bool ok = ds_poke_pointer_ivar(obj, cls,
+                                       "_trailingCustomViewControllers", value);
+        if (ok) {
+            printf("[DST:APPLIB] %s via _trailingCustomViewControllers\n", tag);
+        }
+        return ok;
+    }
 
     const char *setters[] = {
         "setTrailingCustomViewControllers:",
@@ -607,6 +698,24 @@ static void ds_refresh_root_folder_after_app_library_change(uint64_t rootFC, uin
 {
     printf("[DST:APPLIB] marking root folder views dirty\n");
 
+    if (ds_use_applib_a13_fastpath()) {
+        // One setNeedsLayout on the root folder controller's view. The old path
+        // messaged currentIconListView, rootFolderView and the controller view
+        // separately, each behind a respondsToSelector: probe; on A13 that was
+        // ~54 s. The controller view is the top of the hierarchy and cascades.
+        uint64_t view = r_is_objc_ptr(rootFC)
+            ? r_msg2(rootFC, "view", 0, 0, 0, 0) : 0;
+        if (!r_is_objc_ptr(view)) view = rootView;
+        if (r_is_objc_ptr(view)) {
+            uint64_t sel = r_sel("setNeedsLayout");
+            if (sel) r_perform_main(view, sel, 0, false);
+            printf("[DST]   %s setNeedsLayout\n",
+                   view == rootView ? "rootFolderView"
+                                    : "rootFolderController.view");
+        }
+        return;
+    }
+
     if (r_is_objc_ptr(rootFC) &&
         r_responds(rootFC, "currentIconListView")) {
         uint64_t currentList = r_msg2(rootFC, "currentIconListView", 0, 0, 0, 0);
@@ -626,16 +735,21 @@ bool darksword_tweak_disable_app_library_in_session(void)
     darksword_journal_begin(DSTweakAppLibrary);
     printf("[DST:APPLIB] disabling app library\n");
 
+    bool a13Fast = ds_use_applib_a13_fastpath();
+
     uint64_t clsIC = r_class("SBIconController");
     uint64_t ctrl = r_is_objc_ptr(clsIC) ? r_msg2(clsIC, "sharedInstance", 0, 0, 0, 0) : 0;
-    uint64_t mgr = ds_try_msg0(ctrl, "iconManager");
-    uint64_t rootFC = ds_try_msg0(mgr, "rootFolderController");
+    uint64_t mgr = a13Fast ? r_msg2(ctrl, "iconManager", 0, 0, 0, 0)
+                           : ds_try_msg0(ctrl, "iconManager");
+    uint64_t rootFC = a13Fast ? r_msg2(mgr, "rootFolderController", 0, 0, 0, 0)
+                              : ds_try_msg0(mgr, "rootFolderController");
     if (!r_is_objc_ptr(rootFC)) {
         printf("[DST:APPLIB] rootFolderController nil\n");
         return false;
     }
 
-    uint64_t rootView = ds_try_msg0(rootFC, "rootFolderView");
+    uint64_t rootView = a13Fast ? r_msg2(rootFC, "rootFolderView", 0, 0, 0, 0)
+                                : ds_try_msg0(rootFC, "rootFolderView");
     if (!r_is_objc_ptr(rootView)) {
         printf("[DST:APPLIB] rootFolderView nil\n");
     }
@@ -1016,8 +1130,7 @@ static bool ds_object_class_name(uint64_t obj, char *out, size_t outLen)
     uint64_t copy = r_dlsym_call(R_TIMEOUT, "strdup",
                                  remoteName, 0, 0, 0, 0, 0, 0, 0);
     if (!copy) return false;
-    bool readOK = remote_read(copy, out, outLen - 1);
-    out[outLen - 1] = '\0';
+    bool readOK = remote_read_string(copy, out, outLen);
     r_free(copy);
     return readOK && out[0] != '\0';
 }
@@ -1033,7 +1146,10 @@ static bool ds_set_view_frame_to_bounds(uint64_t view, uint64_t parent)
                     &bounds, sizeof(bounds),
                     NULL, 0, NULL, 0, NULL, 0);
     // -setFrame: returns void: only the dispatch status says it ran.
-    return r_last_main_ok();
+    if (!r_last_main_ok()) return false;
+    if (bounds.width < 1.0 || bounds.height < 1.0)
+        printf("[DST:LOCK] parent 0x%llx has no size yet\n", parent);
+    return true;
 }
 
 // After a main-thread call whose completion is unknown: is gr attached to
@@ -1427,6 +1543,220 @@ bool darksword_tweak_double_tap_to_lock_in_session(void)
 
     printf("[DST:LOCK] result=%d\n", ok);
     return ok;
+}
+
+static bool ds_read_rect(uint64_t view, const char *sel, DSTCGRect *out)
+{
+    return r_msg2_main_struct_ret(view, sel, out, sizeof(*out),
+                                  NULL, 0, NULL, 0, NULL, 0, NULL, 0);
+}
+
+static bool ds_rect_near(const DSTCGRect *a, const DSTCGRect *b)
+{
+    return fabs(a->x - b->x) < 1.0 && fabs(a->y - b->y) < 1.0 &&
+           fabs(a->width - b->width) < 1.0 && fabs(a->height - b->height) < 1.0;
+}
+
+// One attempt to give the catcher the page's size. The read-back decides, not
+// the setter's reply.
+static bool ds_size_catcher(uint64_t catcher, const DSTCGRect *bounds, bool byCenter, DSTCGRect *now)
+{
+    if (byCenter) {
+        DSTCGRect size = { 0, 0, bounds->width, bounds->height };
+        double center[2] = { bounds->x + bounds->width / 2, bounds->y + bounds->height / 2 };
+        r_msg2_main_raw(catcher, "setBounds:", &size, sizeof(size),
+                        NULL, 0, NULL, 0, NULL, 0);
+        r_msg2_main_raw(catcher, "setCenter:", center, sizeof(center),
+                        NULL, 0, NULL, 0, NULL, 0);
+    } else {
+        r_msg2_main_raw(catcher, "setFrame:", bounds, sizeof(*bounds),
+                        NULL, 0, NULL, 0, NULL, 0);
+    }
+    return ds_read_rect(catcher, "frame", now) && ds_rect_near(now, bounds);
+}
+
+// iOS 27 usually ignores a new size while Cyanide holds SpringBoard's main
+// thread. The only one seen to stick came right after its run loop had run
+// (log of 2026-12-27 14:23:31), so run it before each attempt. Returns the
+// method that worked, or NULL. *start: the first method to try, kept between
+// pages so later ones begin with what worked.
+static const char *ds_size_catcher_verified(uint64_t catcher, const DSTCGRect *bounds,
+                                            int *start, DSTCGRect *now)
+{
+    static const struct { const char *name; unsigned loopMS; bool byCenter; } methods[] = {
+        { "short pause",          250,  false },
+        { "short pause, center",  250,  true  },
+        { "long pause",           1500, false },
+    };
+    const int count = (int)(sizeof(methods) / sizeof(methods[0]));
+    if (!remote_call_duo_session_active())
+        return ds_size_catcher(catcher, bounds, false, now) ? "direct" : NULL;
+    for (int n = 0; n < count; n++) {
+        int m = (*start + n) % count;
+        if (remote_call_duo_session_lost(NULL)) return NULL;
+        bool ran = remote_call_run_main_loop(methods[m].loopMS);
+        if (ds_size_catcher(catcher, bounds, methods[m].byCenter, now)) {
+            *start = m;
+            return ran ? methods[m].name : "no pause";
+        }
+    }
+    return NULL;
+}
+
+// Give every Home Screen catcher its page's size again. On iOS 27 they were
+// all 0x0 after the layout steps, so no tap could reach them. Run this last.
+// Returns true when every catcher found covers its page.
+bool darksword_tweak_double_tap_refit_in_session(void)
+{
+    uint64_t catcherAssocKey = r_sel("darkswordDoubleTapLockCatcher");
+    uint64_t clsIC = r_class("SBIconController");
+    uint64_t ctrl = r_is_objc_ptr(clsIC) ? r_msg2(clsIC, "sharedInstance", 0, 0, 0, 0) : 0;
+    uint64_t rootFC = ds_try_msg0(ds_try_msg0(ctrl, "iconManager"), "rootFolderController");
+    if (!catcherAssocKey || !r_is_objc_ptr(rootFC) ||
+        !r_responds(rootFC, "iconListViewCount") || !r_responds(rootFC, "iconListViewAtIndex:")) {
+        printf("[DST:LOCK] refit: Home Screen pages not reachable\n");
+        return false;
+    }
+    uint64_t count = r_msg2_main(rootFC, "iconListViewCount", 0, 0, 0, 0);
+    if (!r_last_main_ok()) {
+        printf("[DST:LOCK] refit: page count not readable\n");
+        return false;
+    }
+    if (count > 32) count = 32;
+
+    int fine = 0, refitted = 0, failed = 0, method = 0;
+    for (uint64_t i = 0; i < count; i++) {
+        uint64_t list = r_msg2_main(rootFC, "iconListViewAtIndex:", i, 0, 0, 0);
+        if (!r_is_objc_ptr(list)) continue;
+        uint64_t catcher = r_dlsym_call(R_TIMEOUT, "objc_getAssociatedObject",
+                                        list, catcherAssocKey, 0, 0, 0, 0, 0, 0);
+        if (!r_is_objc_ptr(catcher)) continue;
+
+        DSTCGRect bounds = {0}, was = {0}, now = {0};
+        if (!ds_read_rect(list, "bounds", &bounds) || !ds_read_rect(catcher, "frame", &was)) {
+            printf("[DST:LOCK] refit page[%llu]: size not readable\n", i);
+            failed++;
+            continue;
+        }
+        if (ds_rect_near(&was, &bounds)) { fine++; continue; }
+        const char *how = ds_size_catcher_verified(catcher, &bounds, &method, &now);
+        bool ok = how != NULL;
+        printf("[DST:LOCK] refit page[%llu]: %.0fx%.0f -> %.0fx%.0f of %.0fx%.0f (%s)\n", i,
+               was.width, was.height, now.width, now.height, bounds.width, bounds.height,
+               ok ? how : "NOT verified");
+        if (ok) refitted++; else failed++;
+    }
+    printf("[DST:LOCK] refit: fine=%d refitted=%d failed=%d\n", fine, refitted, failed);
+    return failed == 0 && fine + refitted > 0;
+}
+
+// ---- Double tap to lock: read-only check ----
+
+typedef struct { double x, y; } DSTCGPoint;
+
+// The view that would get a touch at p (in view's coordinates), named in out.
+// False when the call failed; "nothing" is a real answer.
+static bool ds_lock_hit(uint64_t view, DSTCGPoint p, uint64_t *hit, char *out, size_t outLen)
+{
+    uint64_t noEvent = 0;
+    *hit = r_msg2_main_raw(view, "hitTest:withEvent:", &p, sizeof(p),
+                           &noEvent, sizeof(noEvent), NULL, 0, NULL, 0);
+    snprintf(out, outLen, "?");
+    if (!r_last_main_ok()) return false;
+    if (!*hit) snprintf(out, outLen, "nothing");
+    else if (!ds_object_class_name(*hit, out, outLen)) snprintf(out, outLen, "0x%llx", *hit);
+    return true;
+}
+
+// Logs, for every Home Screen page, whether its tap catcher is still attached
+// and whether a tap on an empty spot reaches it. Changes nothing.
+void darksword_tweak_double_tap_check_in_session(const char *when)
+{
+    uint64_t assocKey = r_sel("darkswordDoubleTapLockGesture");
+    uint64_t catcherAssocKey = r_sel("darkswordDoubleTapLockCatcher");
+    uint64_t clsIC = r_class("SBIconController");
+    uint64_t ctrl = r_is_objc_ptr(clsIC) ? r_msg2(clsIC, "sharedInstance", 0, 0, 0, 0) : 0;
+    uint64_t rootFC = ds_try_msg0(ds_try_msg0(ctrl, "iconManager"), "rootFolderController");
+    if (!assocKey || !catcherAssocKey || !r_is_objc_ptr(rootFC) ||
+        !r_responds(rootFC, "iconListViewCount") || !r_responds(rootFC, "iconListViewAtIndex:")) {
+        printf("[LOCKCHECK] %s: Home Screen pages not reachable\n", when);
+        return;
+    }
+    uint64_t rootView = r_msg2_main(rootFC, "view", 0, 0, 0, 0);
+    uint64_t current = r_responds(rootFC, "currentIconListView")
+        ? r_msg2_main(rootFC, "currentIconListView", 0, 0, 0, 0) : 0;
+    uint64_t count = r_msg2_main(rootFC, "iconListViewCount", 0, 0, 0, 0);
+    if (!r_last_main_ok()) {
+        printf("[LOCKCHECK] %s: page count not readable\n", when);
+        return;
+    }
+    if (count > 32) count = 32;
+    printf("[LOCKCHECK] %s: %llu page(s)\n", when, count);
+
+    int reachable = 0, covered = 0, broken = 0, unknown = 0;
+    for (uint64_t i = 0; i < count; i++) {
+        uint64_t list = r_msg2_main(rootFC, "iconListViewAtIndex:", i, 0, 0, 0);
+        if (!r_is_objc_ptr(list)) { unknown++; continue; }
+        const char *mark = list == current ? " (current)" : "";
+        uint64_t catcher = r_dlsym_call(R_TIMEOUT, "objc_getAssociatedObject",
+                                        list, catcherAssocKey, 0, 0, 0, 0, 0, 0);
+        if (!r_last_call_ok()) { unknown++; continue; }
+        if (!r_is_objc_ptr(catcher)) {
+            printf("[LOCKCHECK] page[%llu]%s list=0x%llx NO CATCHER\n", i, mark, list);
+            broken++;
+            continue;
+        }
+        int attached = ds_view_in_parent(catcher, list);
+        uint64_t gr = r_dlsym_call(R_TIMEOUT, "objc_getAssociatedObject",
+                                   catcher, assocKey, 0, 0, 0, 0, 0, 0);
+        int gesture = r_is_objc_ptr(gr) ? ds_view_has_recognizer(catcher, gr) : 0;
+        int enabled = r_is_objc_ptr(gr) ? (int)(r_msg2(gr, "isEnabled", 0, 0, 0, 0) & 0xff) : 0;
+        DSTCGRect bounds = {0}, frame = {0};
+        bool sized = r_msg2_main_struct_ret(list, "bounds", &bounds, sizeof(bounds),
+                                            NULL, 0, NULL, 0, NULL, 0, NULL, 0) &&
+                     r_msg2_main_struct_ret(catcher, "frame", &frame, sizeof(frame),
+                                            NULL, 0, NULL, 0, NULL, 0, NULL, 0);
+        if (!sized) { printf("[LOCKCHECK] page[%llu]%s size not readable\n", i, mark); unknown++; continue; }
+
+        // Below the icons, and in the left margin. A full page or a widget can
+        // own the first one, so one spot reaching the catcher is enough.
+        DSTCGPoint spots[2] = {
+            { bounds.x + bounds.width * 0.5, bounds.y + bounds.height * 0.68 },
+            { bounds.x + 6.0,                bounds.y + bounds.height * 0.4 },
+        };
+        bool hitOK = false, hitRead = true;
+        char names[2][96];
+        for (int s = 0; s < 2; s++) {
+            uint64_t hit = 0;
+            hitRead = ds_lock_hit(list, spots[s], &hit, names[s], sizeof(names[s])) && hitRead;
+            if (hit == catcher) { hitOK = true; snprintf(names[s], sizeof(names[s]), "catcher"); }
+        }
+        printf("[LOCKCHECK] page[%llu]%s list=0x%llx attached=%d gesture=%d enabled=%d "
+               "frame=%.0f,%.0f %.0fx%.0f of %.0fx%.0f below=%s margin=%s\n",
+               i, mark, list, attached, gesture, enabled, frame.x, frame.y, frame.width, frame.height,
+               bounds.width, bounds.height, names[0], names[1]);
+        if (attached == 0 || gesture == 0 || !enabled) broken++;
+        else if (hitOK) reachable++;
+        else if (hitRead) covered++;
+        else unknown++;
+
+        // The same spots from the top of the Home Screen: shows a view outside
+        // the page that takes the tap first.
+        if (list != current || !r_is_objc_ptr(rootView)) continue;
+        for (int s = 0; s < 2; s++) {
+            DSTCGPoint p = {0};
+            uint64_t hit = 0;
+            char name[96];
+            if (!r_msg2_main_struct_ret(list, "convertPoint:toView:", &p, sizeof(p),
+                                        &spots[s], sizeof(spots[s]), &rootView, sizeof(rootView),
+                                        NULL, 0, NULL, 0)) continue;
+            ds_lock_hit(rootView, p, &hit, name, sizeof(name));
+            printf("[LOCKCHECK]   from root view at %.0f,%.0f: %s\n", p.x, p.y,
+                   hit == catcher ? "catcher" : name);
+        }
+    }
+    printf("[LOCKCHECK] %s: reachable=%d covered=%d broken=%d unknown=%d\n",
+           when, reachable, covered, broken, unknown);
 }
 
 // Extend Lock Screen Duration.

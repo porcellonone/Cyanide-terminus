@@ -15,10 +15,28 @@
       "bundleIdentifier": "com.zeroxjf.ios-cyanide1",
       "developerName": "kolbicz",
       "subtitle": "Tweak runner for the DarkSword and Terminus kernel r/w primitives",
-      "localizedDescription": "Cyanide is an iOS tweak runner built on top of the DarkSword kernel r/w primitive (CVE-2025-43510 / CVE-2025-43520) on iOS 17–26, and the Terminus ANE primitive on selected iOS 27 builds.\n\nSupported targets:\n• iOS/iPadOS 17.0 — 18.7.1 (DarkSword)\n• iOS/iPadOS 26.0 — 26.0.1 (DarkSword)\n• iOS 27.2.1 (24B156): iPhone 11 / 11 Pro / SE (2nd generation) via Terminus\n• iOS 27.0.1 (24A446): iPhone 17 Pro Max via Terminus (candidate)\n• A19/M5 devices are not supported on the DarkSword path\n• Other iOS 18.7.2+, 26.1+ and iOS 27 targets are out of scope\n\nBundled tweaks:\n• StatBar — battery temperature + free RAM overlay\n• SBCustomizer — custom dock count and home-screen grid\n• Powercuff — CPU/GPU underclocking via thermalmonitord\n• SpringBoard Tweaks — App Library, icon fly-in, wake animation, backlight fade, double-tap to lock\n• OTA Disabler — toggle launchd disabled.plist\n• Respring — in-app WKWebView respring trigger\n• Axon Lite (beta) — group Notification Center requests by app\n• Signal Readouts (beta) — RSRP dBm on cellular, bar count on WiFi\n\nNot a traditional jailbreak — tweaks apply in real time over RemoteCall. No respring needed, and force-quitting Cyanide stops live tweaks like StatBar and Axon Lite.",
+      "localizedDescription": "Cyanide is an iOS tweak runner built on top of the DarkSword kernel r/w primitive (CVE-2025-43510 / CVE-2025-43520) on iOS 17–26, and the Terminus ANE primitive on selected iOS 27 builds.\n\nSupported targets:\n• iOS/iPadOS 17.0 — 18.7.1 (DarkSword)\n• iOS/iPadOS 26.0 — 26.0.1 (DarkSword)\n• iOS 27.0.1 (24A446): iPhone 17 Pro Max via Terminus (beta, tweaks confirmed applying)\n• iOS 27.2.1 (24B156): iPhone 11 / 11 Pro / SE (2nd generation) via Terminus (in progress: kernel r/w only, no tweaks yet)\n• A19/M5 devices are not supported on the DarkSword path\n• Other iOS 18.7.2+, 26.1+ and iOS 27 targets are out of scope\n\nBundled tweaks:\n• StatBar — battery temperature + free RAM overlay\n• SBCustomizer — custom dock count and home-screen grid\n• Powercuff — CPU/GPU underclocking via thermalmonitord\n• SpringBoard Tweaks — App Library, icon fly-in, wake animation, backlight fade, double-tap to lock\n• OTA Disabler — toggle launchd disabled.plist\n• Respring — in-app WKWebView respring trigger\n• Axon Lite (beta) — group Notification Center requests by app\n• Signal Readouts (beta) — RSRP dBm on cellular, bar count on WiFi\n\nNot a traditional jailbreak — tweaks apply in real time over RemoteCall. No respring needed, and force-quitting Cyanide stops live tweaks like StatBar and Axon Lite.",
       "iconURL": "https://raw.githubusercontent.com/kolbicz/cyanide/main/Cyanide/Assets.xcassets/AppIcon.appiconset/icon-ios-1024x1024.png",
       "tintColor": "#02D7E0",
       "versions": [
+        {
+          "version": "2.0.1",
+          "buildVersion": "2000001",
+          "date": "2026-12-27",
+          "size": 7720342,
+          "downloadURL": "https://github.com/kolbicz/Cyanide-terminus/releases/download/beta-2/Cyanide-2.0.1-beta2.ipa",
+          "localizedDescription": "Cyanide Terminus Beta 2: safer long tweak runs on iOS 27, Double-Tap to Lock works on every Home Screen page again, and more iPhones can be tried. Confirmed only on iPhone 17 Pro Max with iOS 27.0.1 (24A446). Still an early beta: a tweak run can crash or restart your iPhone.",
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "2.0.0",
+          "buildVersion": "2000000",
+          "date": "2026-12-26",
+          "size": 8364589,
+          "downloadURL": "https://github.com/kolbicz/Cyanide-terminus/releases/download/beta-1/Cyanide-2.0.0-beta1.ipa",
+          "localizedDescription": "Cyanide Terminus Beta 1: first public beta of the iOS 27 (Terminus) path. Very early stage; expect breakage. Confirmed applying tweaks on iPhone 17 Pro Max (iPhone18,2) on iOS 27.0.1 (24A446). Tweaks apply in memory for the current boot only.",
+          "minOSVersion": "17.0"
+        },
         {
           "version": "1.42.0",
           "buildVersion": "1042000",

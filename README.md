@@ -6,9 +6,13 @@
 | --- | --- |
 | ✅ Supported | iOS/iPadOS **17.0 – 18.7.1** (DarkSword) |
 | ✅ Supported | iOS/iPadOS **26.0 – 26.0.1** (DarkSword) |
-| 🧪 Terminus (beta) | iPhone 17 Pro Max (`iPhone18,2`) on iOS **27.0.1** (`24A446`) — tweaks confirmed applying on-device; see [Beta 1](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-1) |
+| 🧪 Terminus (beta) | iPhone 17 Pro Max (`iPhone18,2`) on iOS **27.0.1** (`24A446`) — tweaks confirmed applying on-device; see [Beta 2](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-2) |
+| 🧪 Terminus (untested) | iPhone 17 Pro (`iPhone18,1`) and iPhone 17 (`iPhone18,3`, from PR #16) on iOS **27.0.1** (`24A446`) — same kernel and offsets as the 17 Pro Max, but no tweaks run on these phones yet |
+| 🧪 Terminus (untested) | Community profiles from Terminus pull requests, not yet run with Cyanide: iPhone 17 Pro / 17 Pro Max (`iPhone18,1` / `iPhone18,2`) on **27.2.1** (`24B156`); iPhone 16e (`iPhone17,5`), iPhone 16 Pro (`iPhone17,1`, from PR #10), iPhone 16 Pro Max (`iPhone17,2`, same kernel and offsets as the 16 Pro), `iPhone19,3` and iPhone 13 Pro (`iPhone14,2`) on **27.0.1** (`24A446`); iPhone Duo (`iPhone19,4`) on `24B91034`; iPhone 15 Pro (`iPhone16,1`) on **27.0.1** (`24A446`, from PR #33); iPhone 17 (`iPhone18,3`) on **27.2.1** (`24B156`, from PR #34); iPhone Air (`iPhone18,4`) on **27.2.1** (`24B156`, from PR #38 and Fluidity PR #4). Kernel read/write only, no SpringBoard tweaks yet: iPhone 14 Pro (`iPhone15,2`) on **27.2** (`24B119`) and **27.2.1** (`24B156`, from PR #37); iPhone 16 Pro Max (`iPhone17,2`) on **27.2.1** (`24B156`, from the C4rl0sG fork — unverified, no device logs). On the iPhone 13 Pro, tools that need the process list may not work. Reports welcome: run the Terminus Offset Probe and post it on a [device profile issue](https://github.com/kolbicz/Cyanide-terminus/issues/new/choose) |
 | 🧪 Terminus (in progress) | iPhone 11 / 11 Pro / SE (2nd generation) on iOS **27.2.1** (`24B156`) — kernel read/write works, but the in-memory SpringBoard tweak layer does not run yet |
 | ❌ Not supported | iOS 16.x and earlier, **18.7.2 – 25.x**, **26.1 and later** on the DarkSword path; any iOS 27 device/build without an exact Terminus profile |
+
+**Device not listed?** On iOS 27 each device and build needs its own offsets. See [Adding a device](CONTRIBUTING-offsets.md): you can request yours from the app's **Share Device Info** button, derive offsets from Apple's kernelcache without the device, or test unverified profiles.
 
 **Memory Integrity Enforcement (iPhone 17 / A19 and M5) blocks the DarkSword exploit, not the Terminus ANE primitive.** On iOS 27, Cyanide uses [Terminus](https://github.com/Revealer-team/Terminus) and admits only exact machine/build pairs whose kernel offsets and ANE geometry have been ported. The iPhone 17 Pro Max has now been run on-device and applies tweaks; the A13 rows (iPhone 11 / 11 Pro / SE 2) acquire kernel read/write but cannot yet apply tweaks. Unknown iOS 27 targets fail before ANE initialization.
 
@@ -230,18 +234,18 @@ under the license terms.
 Open this page on your iPhone/iPad and tap one of the buttons below.
 
 <p align="center">
-  <a href="https://celloserenity.github.io/altdirect/?url=https://raw.githubusercontent.com/kolbicz/cyanide/main/source.json" target="_blank">
+  <a href="https://celloserenity.github.io/altdirect/?url=https://raw.githubusercontent.com/kolbicz/Cyanide-terminus/main/source.json" target="_blank">
     <img src="https://github.com/CelloSerenity/altdirect/blob/main/assets/png/AltSource_Blue.png?raw=true" alt="Add AltSource" width="200">
   </a>
-  <a href="https://github.com/kolbicz/cyanide/releases/latest" target="_blank">
+  <a href="https://github.com/kolbicz/Cyanide-terminus/releases" target="_blank">
     <img src="https://github.com/CelloSerenity/altdirect/blob/main/assets/png/Download_Blue.png?raw=true" alt="Download .ipa" width="200">
   </a>
 </p>
 
 ## Feedback
 
-- [Report a bug](https://github.com/kolbicz/cyanide/issues/new?template=bug_report.yml)
-- [Request a feature](https://github.com/kolbicz/cyanide/issues/new?template=feature_request.yml)
+- [Report a bug](https://github.com/kolbicz/Cyanide-terminus/issues/new?template=bug_report.yml)
+- [Request a feature](https://github.com/kolbicz/Cyanide-terminus/issues/new?template=feature_request.yml)
 
 ## Beta Tweaks
 
@@ -395,6 +399,7 @@ iOS/iPadOS 18.7.2 and 26.1. Later builds are outside this kernel exploit window.
 ## Credits
 
 - [`opa334`](https://github.com/opa334): original [`darksword-kexploit`](https://github.com/opa334/darksword-kexploit), ChOma, and XPF — the kernel r/w primitive Cyanide is built on.
+- [Terminus](https://github.com/Revealer-team/Terminus) by the Revealer team: the iOS 27 kernel read/write primitive, KASLR resolver and RemoteCall code Cyanide uses on iOS 27 (GPL-3.0). See the [Terminus credits](https://github.com/Revealer-team/Terminus#credits) for everyone involved.
 - [`wh1te4ever`](https://github.com/wh1te4ever): [`kfun` / `darksword-kexploit-fun`](https://github.com/wh1te4ever/darksword-kexploit-fun) — the RemoteCall implementation that lets a sideloaded app apply tweaks inside SpringBoard. Cyanide is a fork of this project.
 - [`rooootdev`](https://github.com/rooootdev): working kexploit behavior used to stabilize this fork, and [lara](https://github.com/rooootdev/lara), whose ideas App Decrypt, SpringBoard Tools and Font Overwrite are ported from (with permission).
 - [`neonmodder123`](https://github.com/neonmodder123): Web Respring method.
@@ -448,7 +453,18 @@ xcodebuild \
 
 ## License
 
-This repository is licensed under **AGPL-3.0**. See `LICENSE`.
+Cyanide is licensed under **AGPL-3.0**. See [`LICENSE`](LICENSE).
+
+The iOS 27 support includes and adapts code from
+[Terminus](https://github.com/Revealer-team/Terminus), Copyright (C) 2026
+Terminus contributors. Those parts remain under **GPL-3.0**; section 13 of both
+licenses permits combining them. They are the
+[`Cyanide/terminus`](Cyanide/terminus) folder, plus the parts of
+`Cyanide/TaskRop` and `Cyanide/kexploit/kutils.m` marked in those files. See the
+[notice](Cyanide/terminus/NOTICE-Terminus.txt), the
+[GPL-3.0 text](Cyanide/terminus/LICENSE-Terminus-GPL-3.0.txt) and the
+[list of changes](Cyanide/terminus/PROVENANCE.txt). The app shows the same texts
+under Settings → About → Licenses.
 
 The NSBar, NiceBar Lite, SnowBoard Lite, and LiveWP ports adapt AGPL-3.0 code
 from [`d1y/cyanide-ios`](https://github.com/d1y/cyanide-ios) and remain in the

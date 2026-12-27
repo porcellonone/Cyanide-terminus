@@ -549,6 +549,8 @@
 		<string>键已存在</string>
 		<key>Language</key>
 		<string>语言</string>
+		<key>Licenses</key>
+		<string>许可证</string>
 		<key>Language changed</key>
 		<string>语言已更改</string>
 		<key>Lara</key>
@@ -631,6 +633,8 @@
 		<string>不支持</string>
 		<key>Not a regular file.</key>
 		<string>不是普通文件。</string>
+		<key>Not yet available</key>
+		<string>尚不可用</string>
 		<key>OK</key>
 		<string>好</string>
 		<key>On Disk</key>
@@ -981,6 +985,8 @@
 		<string>上下颠倒</string>
 		<key>Use Original</key>
 		<string>使用原始</string>
+		<key>Use the tweak packages for now</key>
+		<string>目前请使用插件软件包</string>
 		<key>Use watchOS Range 99/23/10/6</key>
 		<string>使用 watchOS 范围 99/23/10/6</string>
 		<key>Verbose logging</key>

@@ -1,13 +1,42 @@
+Original work: https://github.com/Revealer-team/Terminus
 commit: 0d8a8480d589a60210fd8b4d599d2b688916bd49
+license: GPL-3.0, see LICENSE-Terminus-GPL-3.0.txt and NOTICE-Terminus.txt
 
-Local modifications in Cyanide:
-- sources/krw/krw.m: replaced the iOS 27-sized vm_statistics64 static
-  assertions with an exact 0x1a0-byte CYANIDE_VM_STATISTICS64 shim so the
-  tree still builds with the installed iOS 26.2 SDK. The kernel packet layout
-  is unchanged; only the opaque reply buffer and word count are declared.
-- sources/krw/target_profile.m: added iphone18,2-24A446 (iPhone 17 Pro Max,
-  candidate, not yet runtime-validated).
-- resources/zero_h18_s10_template.hwx: zero_h18_template.hwx with the HWX
-  header cpu-subtype word retargeted from 11 to 10 (the subtype used by the
-  device's native H18 models). Everything else is byte-identical.
-- tools/terminus/device_profiles/iphone18,2-24a446.json: derivation evidence.
+Files not listed here are unchanged from that commit. All changes were made on
+or after 2026-12-26; the Git history has the date and content of each one.
+
+Modified in Cyanide (sources/):
+- kaslr/kaslr_slide.c: per-device memory headroom, and a capped, gentler memory
+  hold on 8 GB iPhones (Terminus PRs #33, #34 and #36).
+- krw/krw.m: an exact 0x1a0-byte CYANIDE_VM_STATISTICS64 shim, so the tree
+  builds with the iOS 26.2 SDK; small-value writes on A13; the 24A94232 kernelcache; bulk session,
+  pointer-tag and per-device model-load changes.
+- krw/krw_api.m: exact writes no longer use the stable socket carrier.
+- krw/target_profile.h, krw/target_profile.m: more device profiles, mostly from
+  Terminus pull requests, and a per-profile caller procedure plane (PR #27).
+  Each profile's comment names its source.
+
+Moved from demo/app/remotecall/ to sources/krw/ and modified:
+- duo_milestone.h, duo_milestone.m: persistent SpringBoard sessions, more
+  devices, logging, timing and time limits.
+- duo_milestone.h, duo_milestone.m: also a main-thread hold limit and a stop when
+  SpringBoard exits.
+- duo_worker_io.m: time limits and stall handling.
+- offsets_24a94425.h: more devices.
+Moved without changes: duo_worker_io.h
+
+Added to resources/:
+- zero_h18_s10_template.hwx: zero_h18_template.hwx with the HWX header
+  cpu-subtype word changed from 11 to 10. Everything else is byte-identical.
+- read_s9_template.hwx, zero_s9_h18.hwx: from Terminus pull requests.
+- zero_s10_template.hwx: added with Beta 1.
+- zero_s9_template.hwx: from github.com/C4rl0sG/Cyanide-terminus-16-pro-max.
+
+Renamed:
+- LICENSE.txt to LICENSE-Terminus-GPL-3.0.txt
+- readme.md to README-terminus.md
+- third_party/*/LICENSE to LICENSE-libgrabkernel2 and LICENSE-partial
+
+Outside this folder, these Cyanide files adapt parts of Terminus's RemoteCall
+demo (demo/app/): Cyanide/TaskRop/RemoteCall.m, Thread.m, Thread.h and VM.m, and
+Cyanide/kexploit/kutils.m. Those parts remain under GPL-3.0.

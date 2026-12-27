@@ -13,6 +13,11 @@ bool darksword_tweak_disable_icon_fly_in_in_session(void);
 bool darksword_tweak_zero_wake_animation_in_session(void);
 bool darksword_tweak_zero_backlight_fade_in_session(void);
 bool darksword_tweak_double_tap_to_lock_in_session(void);
+// Sizes the Home Screen tap catchers to their pages again; run after layout.
+bool darksword_tweak_double_tap_refit_in_session(void);
+// Diagnostic, changes nothing: logs per Home Screen page whether the tap
+// catcher is still there and whether taps reach it ([LOCKCHECK]).
+void darksword_tweak_double_tap_check_in_session(const char *when);
 // No blue "new" dot next to the names of newly installed or updated apps:
 // clears the existing ones (SpringBoard's own clear, which also drops their
 // stored state) and makes SBApplication report none until the next respring.

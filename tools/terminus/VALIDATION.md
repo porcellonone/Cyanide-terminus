@@ -110,3 +110,49 @@ on-device read/write/proof and cleanup pass.
   available, so individual tweaks need validation separately.
 - The other Terminus profiles (`iPad16,1`, `iPhone19,2`, `iPhone19,4`) are not
   admitted by Cyanide until their Cyanide offsets are ported.
+
+## Community Terminus PR profiles (ported 2026-12-27, untested in Cyanide)
+
+Ported from Revealer-team/Terminus pull requests. Each was runtime-validated
+by its PR author on the physical device (except where noted); none has been
+run with Cyanide. Offsets were trusted from the PR, not re-derived from the
+kernelcache here. Treat every row as a candidate until a tester posts a clean
+Terminus Offset Probe.
+
+| Device | iOS | Build | RemoteCall | Source | Upstream evidence |
+| --- | --- | --- | --- | --- | --- |
+| iPhone 15 Pro (`iPhone16,1`) | 27.0.1 | `24A446` | yes (shares the `iPhone16,2` block and kernelcache) | PR #33 | KRW proof + animated SpringBoard overlay, `getpid=37`, exact restore |
+| iPhone 17 (`iPhone18,3`) | 27.0.1 | `24A446` | yes (shares the `iPhone18,2` block and kernelcache) | Cyanide PR #16 | KRW probe passed on the phone (`capabilities=0xbff`); no SpringBoard run reported |
+| iPhone 17 (`iPhone18,3`) | 27.2.1 | `24B156` | yes (own block) | PR #34 | KRW proof + SpringBoard overlay on two boots |
+| iPhone Air (`iPhone18,4`) | 27.2.1 | `24B156` | yes (own block) | PR #38, Fluidity PR #4 | KRW proof and SpringBoard animation changes in Fluidity on the phone |
+| iPhone 14 Pro (`iPhone15,2`) | 27.2 | `24B119` | no | PR #37 | KRW proof on device (`capabilities=0xbff`) |
+| iPhone 14 Pro (`iPhone15,2`) | 27.2.1 | `24B156` | no | PR #37 | offsets-verified, on-device validation pending |
+| iPhone 16 Pro Max (`iPhone17,2`) | 27.0.1 | `24A446` | yes (shares the `iPhone17,1` profile, block and kernelcache) | Cyanide PR #10 | none on this phone; the PR author reports a SpringBoard session and a tweak on `iPhone17,1` |
+| iPhone 16 Pro Max (`iPhone17,2`) | 27.2.1 | `24B156` | no | C4rl0sG fork | none — no device logs or evidence in the fork |
+
+Notes:
+
+- `iPhone16,1` reuses the kernel-R/W profile, RemoteCall block and completed
+  model-load acceptance of `iPhone16,2` / 24A446 (identical kernelcache,
+  sha256 `71d3232a…feea6f243`). Its only device-specific change is a larger
+  KASLR squeeze headroom (1536 MiB), because the 15 Pro jetsams earlier than
+  the Pro Max during the disclosure fill.
+- `iPhone18,4` takes its RemoteCall block from RomashkaTea/Fluidity PR #4.
+  `rcfinder`, ported from `iPhone18,3` / 24B156 on Apple's exact kernelcache
+  (sha256 `d2847124…c359270`), gives the same globals and thread fields.
+- Both `iPhone15,2` rows carry a kernel-R/W profile but **no RemoteCall offset
+  table**, so SpringBoard tweaks cannot inject yet; kernel read/write and the
+  offset probe run. RemoteCall offsets for these still have to be derived (see
+  `tools/terminus/rcfinder`).
+- `iPhone15,2` is A16 (HWX subtype 6) and reuses the existing subtype-6
+  carriers shared with `iPhone15,3`; no new templates were added.
+- `iPhone17,2` / 24A446 uses the `iPhone17,1` / 24A446 values throughout: both
+  of Apple's kernelcaches have sha256 `fa07057b…876e5f95`. The fork's row for
+  this build used a one-map zero and direct exact writes, which do not fit this
+  ANE driver.
+- `iPhone17,2` / 24B156 (16 Pro Max) came from the external
+  `C4rl0sG/Cyanide-terminus-16-pro-max` fork, **not** an upstream Terminus
+  PR, and the fork carries no test logs or evidence record — treat it as the
+  least trusted row here. A18 Pro, HWX subtype 9; `read_s9_template.hwx` is
+  byte-identical to ours and `zero_s9_template.hwx` is a new carrier whose
+  sha256 matches the profile. No RemoteCall offsets were ported.

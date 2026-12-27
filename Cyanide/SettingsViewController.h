@@ -226,6 +226,8 @@ void settings_register_defaults(void);
 BOOL settings_device_supported(void);
 // Why this device / iOS version isn't supported (for the unsupported screen).
 NSString *settings_unsupported_message(void);
+// YES when support for this device may arrive in a later release (iOS 27).
+BOOL settings_unsupported_may_change(void);
 // The Process Viewer and File Browser screens, for pushing from elsewhere
 // (Home's quick tools).
 UIViewController *settings_make_process_viewer(void);

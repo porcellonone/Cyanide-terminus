@@ -300,7 +300,7 @@ static void themer_read_class_name(uint64_t obj, char *out, size_t outLen)
     if (!name) return;
     uint64_t heap = r_dlsym_call(R_TIMEOUT, "strdup", name, 0, 0, 0, 0, 0, 0, 0);
     if (!heap) return;
-    if (remote_read(heap, out, outLen - 1)) out[outLen - 1] = '\0';
+    (void)remote_read_string(heap, out, outLen);
     r_free(heap);
 }
 
@@ -315,7 +315,7 @@ static void themer_read_class_object_name(uint64_t cls, char *out, size_t outLen
     uint64_t heap = r_dlsym_call(R_TIMEOUT, "strdup",
                                  name, 0, 0, 0, 0, 0, 0, 0);
     if (!heap) return;
-    if (remote_read(heap, out, outLen - 1)) out[outLen - 1] = '\0';
+    (void)remote_read_string(heap, out, outLen);
     r_free(heap);
 }
 

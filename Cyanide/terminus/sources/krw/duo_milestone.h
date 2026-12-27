@@ -1,3 +1,8 @@
+// Part of Terminus, https://github.com/Revealer-team/Terminus
+// Copyright (C) 2026 Terminus contributors. License: GPL-3.0.
+// Modified for Cyanide since 2026-12-26. See PROVENANCE.txt and
+// LICENSE-Terminus-GPL-3.0.txt in Cyanide/terminus.
+
 #import <Foundation/Foundation.h>
 
 #import "krw.h"
@@ -7,6 +12,11 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// True only for exact, statically verified arm64e.x1 layouts.
 FOUNDATION_EXPORT BOOL krw_duo_remotecall_milestone_is_supported(void);
+
+/// Optional SpringBoard PID hint for the RemoteCall target. The target session
+/// validates the PID's kernel p_comm and falls back to the allproc name walk if
+/// the hint is stale, so this only avoids the 81s A13 process-name scan.
+FOUNDATION_EXPORT void krw_duo_set_target_pid_hint(pid_t pid);
 
 /// Layout-correct pointer helpers for the worker-side TRO script.
 FOUNDATION_EXPORT BOOL RCDuoWorkerIsKernelPointer(uint64_t value);
@@ -188,11 +198,27 @@ FOUNDATION_EXPORT BOOL krw_duo_general_session_start(
 FOUNDATION_EXPORT BOOL TerminusDuoCleanupRequiresReboot(void);
 FOUNDATION_EXPORT void krw_duo_general_session_stop(void);
 FOUNDATION_EXPORT BOOL krw_duo_general_session_active(void);
+/// Why a general session ended by itself; None while it runs and after a
+/// normal stop. Reset when the next session starts.
+typedef NS_ENUM(int, KRWDuoSessionLoss) {
+    KRWDuoSessionLossNone = 0,
+    /// The SpringBoard that owned the held thread exited.
+    KRWDuoSessionLossRestarted = 1,
+    /// SpringBoard's main thread had to be given back before the watchdog.
+    KRWDuoSessionLossHeldTooLong = 2,
+    /// A remote call never came back.
+    KRWDuoSessionLossNoReturn = 3,
+};
+FOUNDATION_EXPORT KRWDuoSessionLoss krw_duo_general_session_loss(void);
 FOUNDATION_EXPORT pid_t krw_duo_general_session_pid(void);
 FOUNDATION_EXPORT uint64_t krw_duo_general_session_generation(void);
 FOUNDATION_EXPORT BOOL krw_duo_general_call_name(
     const char *name, const uint64_t * _Nullable args,
     uint64_t * _Nullable result, NSError **error);
+/// Lets SpringBoard's main run loop run for about milliseconds (at most 4000).
+/// NO when this device or session can't do that; the session goes on.
+FOUNDATION_EXPORT BOOL krw_duo_general_run_loop(unsigned milliseconds,
+                                                NSError **error);
 FOUNDATION_EXPORT BOOL krw_duo_general_call_address(
     uint64_t address, const uint64_t * _Nullable args,
     uint64_t * _Nullable result, NSError **error);

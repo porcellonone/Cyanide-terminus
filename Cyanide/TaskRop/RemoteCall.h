@@ -102,6 +102,10 @@ uint64_t remote_pac(uint64_t remoteThreadAddr, uint64_t address, uint64_t modifi
 // dead thread. FALSE = no cached keys this session.
 bool rc_session_pac_keys(uint64_t *outA, uint64_t *outB);
 bool remote_read(uint64_t src, void *dst, uint64_t size);
+// Copies a C string, reading only its real length: the string may be a small
+// heap block, and reading past it is a memory-tagging fault in the target.
+// Cut to fit and always terminated. False when the string couldn't be read.
+bool remote_read_string(uint64_t src, char *dst, size_t dstSize);
 uint64_t remote_read64(uint64_t src);
 void remote_hexdump(uint64_t remoteAddr, size_t size);
 bool remote_write(uint64_t dst, const void *src, uint64_t size);
@@ -134,6 +138,13 @@ bool remote_call_uses_vphone_bridge(void);
 void remote_call_set_duo_session(pid_t pid);
 void remote_call_clear_duo_session(void);
 bool remote_call_duo_session_active(void);
+// True when a Duo session was set up but has ended by itself: SpringBoard
+// restarted, or its main thread had to be given back. Calls fail until a new
+// session is opened. *restarted says which of the two it was.
+bool remote_call_duo_session_lost(bool *restarted);
+// A Duo session holds SpringBoard's main thread between calls. This lets its
+// run loop go for about milliseconds. False when that isn't possible.
+bool remote_call_run_main_loop(unsigned milliseconds);
 int remote_call_set_stable_timeout_floor_ms(int timeoutMS);
 RemoteCallInitFailure remote_call_last_init_failure(void);
 uint32_t remote_call_last_init_failure_pid(void);

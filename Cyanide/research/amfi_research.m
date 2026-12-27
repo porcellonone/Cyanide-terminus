@@ -16,7 +16,7 @@
 
 
 static void print_ptr_field(const char *label, size_t offset, uint64_t raw) {
-    uint64_t stripped = xpaci(raw);
+    uint64_t stripped = kptr_strip(raw);
     if (raw == 0) {
         printf("  [+0x%02lx] %-20s = 0x0 (NULL)\n", offset, label);
     } else if (raw == stripped) {
@@ -53,7 +53,7 @@ static void dump_query_context(const uint8_t *state_buf, enum amfi_state_version
 
     for (int i = 0; i < 8; i++) {
         uint64_t val = qc[i];
-        uint64_t stripped = xpaci(val);
+        uint64_t stripped = kptr_strip(val);
         printf("    [+0x%02x] %-16s 0x%016llx", (int)(0x08 + i * 8), labels[i], val);
         if (val == 0)
             printf("  (NULL)");
@@ -82,7 +82,7 @@ static void dump_state_ios17(const uint8_t *state_buf, uint64_t state_kptr) {
 
     /* +0x60: entitlements blob */
     {
-        uint64_t s = xpaci(ent_blob);
+        uint64_t s = kptr_strip(ent_blob);
         printf("  [+0x60] %-20s = 0x%llx", "entitlements_blob", ent_blob);
         if (ent_blob == 0) printf(" (NULL)");
         else if (ent_blob != s) printf(" (PAC stripped: 0x%llx)", s);
@@ -92,7 +92,7 @@ static void dump_state_ios17(const uint8_t *state_buf, uint64_t state_kptr) {
 
     /* +0x68: signing_identity */
     {
-        uint64_t s = xpaci(si_raw);
+        uint64_t s = kptr_strip(si_raw);
         printf("  [+0x68] %-20s = 0x%llx", "signing_identity", si_raw);
         if (si_raw == 0) {
             printf(" (NULL)\n");
@@ -109,7 +109,7 @@ static void dump_state_ios17(const uint8_t *state_buf, uint64_t state_kptr) {
 
     /* +0x70: xml_dict */
     {
-        uint64_t s = xpaci(xd_raw);
+        uint64_t s = kptr_strip(xd_raw);
         printf("  [+0x70] %-20s = 0x%llx", "xml_dict", xd_raw);
         if (xd_raw == 0) {
             printf(" (NULL)\n");
@@ -136,7 +136,7 @@ static void dump_state_ios17(const uint8_t *state_buf, uint64_t state_kptr) {
 
     /* +0x78: extra */
     if (extra_raw) {
-        uint64_t s = xpaci(extra_raw);
+        uint64_t s = kptr_strip(extra_raw);
         printf("  [+0x78] %-20s = 0x%llx", "extra", extra_raw);
         if (extra_raw != s) printf(" (PAC stripped: 0x%llx)", s);
         printf("\n");
@@ -150,11 +150,11 @@ static void dump_state_ios18_entries(const uint8_t *state_buf, size_t buf_size) 
     int entry_idx = 0;
     for (size_t off = 0x58; off + 0x20 <= buf_size; off += 0x70) {
         uint64_t key_raw = *(uint64_t *)&state_buf[off + 0x00];
-        uint64_t key     = xpaci(key_raw);
+        uint64_t key     = kptr_strip(key_raw);
         uint64_t rsvd    = *(uint64_t *)&state_buf[off + 0x08];
         uint64_t flags   = *(uint64_t *)&state_buf[off + 0x10];
         uint64_t val_raw = *(uint64_t *)&state_buf[off + 0x18];
-        uint64_t val     = xpaci(val_raw);
+        uint64_t val     = kptr_strip(val_raw);
 
         if (!is_valid_kptr(key))
             break;
@@ -188,7 +188,7 @@ static void dump_state_ios18_flat(const uint8_t *state_buf) {
     printf("\n--- iOS 18 flat layout (no inline entries) ---\n");
 
     uint64_t si_raw = *(uint64_t *)&state_buf[0x68];
-    uint64_t si     = xpaci(si_raw);
+    uint64_t si     = kptr_strip(si_raw);
     printf("  [+0x68] %-20s = 0x%llx", "signing_identity", si_raw);
     if (si_raw == 0)
         printf(" (NULL)\n");
@@ -202,7 +202,7 @@ static void dump_state_ios18_flat(const uint8_t *state_buf) {
     }
 
     uint64_t xd_raw = *(uint64_t *)&state_buf[0x70];
-    uint64_t xd     = xpaci(xd_raw);
+    uint64_t xd     = kptr_strip(xd_raw);
     printf("  [+0x70] %-20s = 0x%llx", "xml_dict", xd_raw);
     if (xd_raw == 0) {
         printf(" (NULL)\n");
@@ -266,7 +266,7 @@ int research_amfi(uint64_t proc) {
         printf("  (idle)");
     printf("\n");
 
-    uint64_t state_kptr = xpaci((uint64_t)ent.state);
+    uint64_t state_kptr = kptr_strip((uint64_t)ent.state);
     if (!is_valid_kptr(state_kptr)) {
         printf("[-] state pointer invalid: 0x%llx\n", state_kptr);
         return -1;
@@ -311,7 +311,7 @@ int research_amfi(uint64_t proc) {
     /* transmuted_blob */
     {
         uint64_t raw = (uint64_t)st->transmuted_blob;
-        uint64_t stripped = xpaci(raw);
+        uint64_t stripped = kptr_strip(raw);
         printf("  [+0x%02lx] %-20s = 0x%llx",
                offsetof(struct OSEntitlementsState, transmuted_blob),
                "transmuted_blob", raw);
@@ -333,7 +333,7 @@ int research_amfi(uint64_t proc) {
         dump_state_ios17(state_buf, state_kptr);
     } else {
         uint64_t probe = *(uint64_t *)&state_buf[0x58];
-        if (is_valid_kptr(xpaci(probe))) {
+        if (is_valid_kptr(kptr_strip(probe))) {
             dump_state_ios18_entries(state_buf, sizeof(state_buf));
         } else {
             dump_state_ios18_flat(state_buf);
@@ -342,7 +342,7 @@ int research_amfi(uint64_t proc) {
 
     /* Transmuted blob */
     if (st->has_transmuted && st->transmuted_blob) {
-        uint64_t bp = xpaci((uint64_t)st->transmuted_blob);
+        uint64_t bp = kptr_strip((uint64_t)st->transmuted_blob);
         uint64_t qc_addr = state_kptr + offsetof(struct OSEntitlementsState, query_context);
         if (is_valid_kptr(bp) && bp != qc_addr) {
             uint8_t bh[0x10] = {0};

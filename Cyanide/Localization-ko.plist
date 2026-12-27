@@ -551,6 +551,8 @@
 		<string>키가 이미 있음</string>
 		<key>Language</key>
 		<string>언어</string>
+		<key>Licenses</key>
+		<string>라이선스</string>
 		<key>Language changed</key>
 		<string>언어가 변경됨</string>
 		<key>Lara</key>
@@ -625,6 +627,8 @@
 		<string>이 앱에 해당하는 컨테이너를 찾을 수 없습니다.</string>
 		<key>Not a regular file.</key>
 		<string>일반 파일이 아닙니다.</string>
+		<key>Not yet available</key>
+		<string>아직 사용할 수 없음</string>
 		<key>Not Now</key>
 		<string>나중에</string>
 		<key>Not Saved</key>
@@ -983,6 +987,8 @@
 		<string>상하 반전</string>
 		<key>Use Original</key>
 		<string>원본 사용</string>
+		<key>Use the tweak packages for now</key>
+		<string>지금은 트윅 패키지를 사용하세요</string>
 		<key>Use watchOS Range 99/23/10/6</key>
 		<string>watchOS 범위 99/23/10/6 사용</string>
 		<key>Verbose logging</key>
