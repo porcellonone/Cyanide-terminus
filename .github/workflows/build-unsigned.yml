@@ -5,13 +5,17 @@ on:
     branches: [air-24a446-test]
 permissions:
   contents: read
-concurrency:
-  group: build-unsigned
-  cancel-in-progress: false
 jobs:
   build:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-latest, xcode-27]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
+    concurrency:
+      group: build-unsigned-${{ matrix.os }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,7 +31,7 @@ jobs:
           shasum -a 256 build/Cyanide.ipa | tee diagnostics.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Cyanide-unsigned-${{ github.sha }}
+          name: Cyanide-unsigned-${{ matrix.os }}-${{ github.sha }}
           path: |
             build/Cyanide.ipa
             build.log
