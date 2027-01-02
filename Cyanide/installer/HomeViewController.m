@@ -222,90 +222,25 @@ static const BOOL kHomeToolsAvailable = NO;
 
 - (UIView *)buildHero
 {
-    UIView *hero = [[HomeHeroView alloc] init];
-    hero.layer.cornerRadius = 20.0;
-    hero.layer.cornerCurve = kCACornerCurveContinuous;
-    hero.clipsToBounds = YES;
-
-    CAGradientLayer *grad = (CAGradientLayer *)hero.layer;
-    grad.colors = @[
-        (id)[UIColor colorWithRed:0.0 green:0.72 blue:0.84 alpha:1.0].CGColor,
-        (id)[UIColor colorWithRed:0.0 green:0.50 blue:0.90 alpha:1.0].CGColor,
-    ];
-    grad.startPoint = CGPointMake(0.0, 0.0);
-    grad.endPoint = CGPointMake(1.0, 1.0);
-
-    UIImageView *icon = [[UIImageView alloc] init];
-    icon.translatesAutoresizingMaskIntoConstraints = NO;
-    UIImage *appIcon = [UIImage imageNamed:@"AppIcon60x60"];
-    if (!appIcon) {
-        NSString *f = [[[NSBundle mainBundle] infoDictionary][@"CFBundleIcons"][@"CFBundlePrimaryIcon"][@"CFBundleIconFiles"] lastObject];
-        appIcon = f ? [UIImage imageNamed:f] : nil;
-    }
-    icon.image = appIcon;
-    icon.layer.cornerRadius = 14.0;
-    icon.layer.cornerCurve = kCACornerCurveContinuous;
-    icon.clipsToBounds = YES;
-    icon.contentMode = UIViewContentModeScaleAspectFit;
-    icon.layer.borderWidth = 1.5;
-    icon.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.25].CGColor;
-    [hero addSubview:icon];
-
+    // Pietro build: compact version/device line instead of the large hero card.
+    UILabel *line = [[UILabel alloc] init];
+    line.translatesAutoresizingMaskIntoConstraints = NO;
     NSString *ver = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"";
-
-    UILabel *tagline = [[UILabel alloc] init];
-    tagline.translatesAutoresizingMaskIntoConstraints = NO;
-    tagline.text = @"SpringBoard tweaks for stock iOS";
-    tagline.font = [UIFont systemFontOfSize:17.0 weight:UIFontWeightBold];
-    tagline.textColor = UIColor.whiteColor;
-    tagline.textAlignment = NSTextAlignmentCenter;
-    tagline.numberOfLines = 0;   // longer in other languages
-    [hero addSubview:tagline];
-
-    UILabel *sub = [[UILabel alloc] init];
-    sub.translatesAutoresizingMaskIntoConstraints = NO;
-    sub.text = [NSString stringWithFormat:@"No jailbreak required · v%@", ver];
-    sub.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightMedium];
-    sub.textColor = [UIColor colorWithWhite:1.0 alpha:0.65];
-    sub.textAlignment = NSTextAlignmentCenter;
-    sub.numberOfLines = 0;
-    [hero addSubview:sub];
-
     UIDevice *device = UIDevice.currentDevice;
     NSString *model = home_sysctl_string("hw.machine") ?: device.model;
     NSString *os = device.userInterfaceIdiom == UIUserInterfaceIdiomPad ? @"iPadOS" : @"iOS";
     NSString *build = home_sysctl_string("kern.osversion");
-    UILabel *deviceInfo = [[UILabel alloc] init];
-    deviceInfo.translatesAutoresizingMaskIntoConstraints = NO;
-    deviceInfo.text = build.length
-        ? [NSString stringWithFormat:@"%@ · %@ %@ (%@)", model, os, device.systemVersion, build]
-        : [NSString stringWithFormat:@"%@ · %@ %@", model, os, device.systemVersion];
-    deviceInfo.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightMedium];
-    deviceInfo.textColor = [UIColor colorWithWhite:1.0 alpha:0.85];
-    deviceInfo.textAlignment = NSTextAlignmentCenter;
-    deviceInfo.numberOfLines = 0;
-    [hero addSubview:deviceInfo];
-
-    [NSLayoutConstraint activateConstraints:@[
-        [icon.centerXAnchor  constraintEqualToAnchor:hero.centerXAnchor],
-        [icon.topAnchor      constraintEqualToAnchor:hero.topAnchor constant:20.0],
-        [icon.widthAnchor    constraintEqualToConstant:48.0],
-        [icon.heightAnchor   constraintEqualToConstant:48.0],
-
-        [tagline.leadingAnchor  constraintEqualToAnchor:hero.leadingAnchor constant:16.0],
-        [tagline.trailingAnchor constraintEqualToAnchor:hero.trailingAnchor constant:-16.0],
-        [tagline.topAnchor      constraintEqualToAnchor:icon.bottomAnchor constant:10.0],
-
-        [sub.leadingAnchor  constraintEqualToAnchor:hero.leadingAnchor constant:16.0],
-        [sub.trailingAnchor constraintEqualToAnchor:hero.trailingAnchor constant:-16.0],
-        [sub.topAnchor      constraintEqualToAnchor:tagline.bottomAnchor constant:4.0],
-        [deviceInfo.leadingAnchor constraintEqualToAnchor:hero.leadingAnchor constant:16.0],
-        [deviceInfo.trailingAnchor constraintEqualToAnchor:hero.trailingAnchor constant:-16.0],
-        [deviceInfo.topAnchor constraintEqualToAnchor:sub.bottomAnchor constant:6.0],
-        [deviceInfo.bottomAnchor constraintEqualToAnchor:hero.bottomAnchor constant:-18.0],
-    ]];
-
-    return hero;
+    line.text = build.length
+        ? [NSString stringWithFormat:@"v%@ · %@ · %@ %@ (%@)", ver, model, os, device.systemVersion, build]
+        : [NSString stringWithFormat:@"v%@ · %@ · %@ %@", ver, model, os, device.systemVersion];
+    line.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightMedium];
+    line.textColor = UIColor.secondaryLabelColor;
+    line.textAlignment = NSTextAlignmentLeft;
+    line.numberOfLines = 1;
+    line.adjustsFontSizeToFitWidth = YES;
+    line.minimumScaleFactor = 0.8;
+    [line.heightAnchor constraintEqualToConstant:20.0].active = YES;
+    return line;
 }
 
 - (void)viewDidLayoutSubviews

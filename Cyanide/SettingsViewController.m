@@ -17079,6 +17079,7 @@ static NSString * const kGlassChoicePrefix = @"GlassChoice.";
         NSString *key = row[@"switch"];
         if (key) choices[key] = @(!allOff && [NSUserDefaults.standardUserDefaults boolForKey:row[@"key"]]);
     }
+    choices[kCYSwitchNoSpecularEverywhereAssertion] = choices[kCYSwitchNoSpecularEverywhere] ?: @NO;
     return choices;
 }
 
@@ -17158,6 +17159,17 @@ static NSString * const kGlassChoicePrefix = @"GlassChoice.";
         [self readSwitches:@[ kCYSwitchNoAirDropLimit ] file:CYSwitchFileSharing named:@"AirDrop for Everyone"
                     result:^NSString *(NSDictionary *values) {
             return [values[kCYSwitchNoAirDropLimit] boolValue] ? @"The 10-minute limit is removed." : @"The 10-minute limit is active.";
+        }];
+    else if ([action isEqualToString:@"clock-freeze"])
+        [self applySwitches:@{ kCYSwitchFreezeClockSecondHand: @YES } file:CYSwitchFileGlobal named:@"Freeze Clock Second Hand"
+                    message:@"The Clock icon second hand is frozen. Respring now to apply?" mayRun:YES];
+    else if ([action isEqualToString:@"clock-restore"])
+        [self applySwitches:@{ kCYSwitchFreezeClockSecondHand: @NO } file:CYSwitchFileGlobal named:@"Freeze Clock Second Hand"
+                    message:@"The Clock icon second hand is back to normal. Respring now to apply?" mayRun:YES];
+    else if ([action isEqualToString:@"clock-read"])
+        [self readSwitches:@[ kCYSwitchFreezeClockSecondHand ] file:CYSwitchFileGlobal named:@"Freeze Clock Second Hand"
+                    result:^NSString *(NSDictionary *values) {
+            return [values[kCYSwitchFreezeClockSecondHand] boolValue] ? @"The second hand is frozen." : @"The second hand is moving.";
         }];
     else if ([action isEqualToString:@"glass-apply"])
         [self applySwitches:[self glassChoicesAllOff:NO] file:CYSwitchFileGlobal named:@"Liquid Glass"
@@ -18225,6 +18237,15 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
     ];
 }
 
+- (NSArray<NSDictionary *> *)freezeClockRows
+{
+    return @[
+        @{ @"kind": @"button", @"title": @"Freeze Clock Second Hand", @"action": @"clock-freeze" },
+        @{ @"kind": @"button", @"title": @"Restore Clock Second Hand", @"action": @"clock-restore" },
+        @{ @"kind": @"button", @"title": @"Read Current Value", @"action": @"clock-read" },
+    ];
+}
+
 - (NSArray<NSDictionary *> *)liquidGlassRows
 {
     NSDictionary *(^choice)(NSString *, NSString *) = ^NSDictionary *(NSString *key, NSString *title) {
@@ -18232,12 +18253,9 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
                   @"key": [kGlassChoicePrefix stringByAppendingString:key] };
     };
     return @[
-        choice(kCYSwitchNoDockHighlight,   @"Remove Dock Highlight"),
-        choice(kCYSwitchNoFolderHighlight, @"Remove Folder Highlights"),
-        choice(kCYSwitchNoWidgetHighlight, @"Remove Widget Highlights"),
-        choice(kCYSwitchNoGlassShadows,    @"Remove Glass Shadows"),
-        choice(kCYSwitchNoGlassDock,       @"Dock Without Glass"),
-        choice(kCYSwitchNoGlassLockScreen, @"Lock Screen Without Glass"),
+        choice(kCYSwitchNoSpecularEverywhere, @"Remove Shine Everywhere"),
+        choice(kCYSwitchNoGlassShadows,    @"Remove Clear Glass Shadows"),
+        choice(kCYSwitchFlatIcons,         @"Flat App Icons"),
         @{ @"kind": @"button", @"title": @"Apply Glass Settings", @"action": @"glass-apply" },
         @{ @"kind": @"button", @"title": @"Restore All Glass",    @"action": @"glass-restore" },
         @{ @"kind": @"button", @"title": @"Read Current Value",   @"action": @"glass-read" },
@@ -19195,6 +19213,7 @@ static const NSInteger kPasscodePreviewRow = 1;
         case SectionParallax: return self.parallaxRows;
         case SectionAirDrop: return self.airDropRows;
         case SectionLiquidGlass: return self.liquidGlassRows;
+        case SectionFreezeClock: return self.freezeClockRows;
         case SectionSwitcherAutoClose: return self.switcherAutoCloseRows;
         case SectionCarrierAlias: return self.carrierAliasRows;
         case SectionCylinder: return self.cylinderRows;
@@ -19269,6 +19288,7 @@ static const NSInteger kPasscodePreviewRow = 1;
         @{ @"title": @"AirDrop for Everyone", @"icon": @"dot.radiowaves.left.and.right", @"color": [UIColor systemBlueColor], @"section": @(SectionAirDrop) },
 #if CYANIDE_LIQUID_GLASS_AVAILABLE
         @{ @"title": @"Liquid Glass",         @"icon": @"drop.fill",         @"color": [UIColor systemCyanColor],   @"section": @(SectionLiquidGlass) },
+        @{ @"title": @"Freeze Clock Second Hand", @"icon": @"clock.fill",   @"color": [UIColor systemOrangeColor], @"section": @(SectionFreezeClock) },
 #endif
     ]];
 }
@@ -19662,6 +19682,10 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
         return CyanideLocalized(@"Choose what to remove, then tap Apply. Highlights are the bright edges around the glass. It needs a respring to show, "
                @"and stays after respring and reboot until you restore it. Apps keep their glass.\n\n"
                @"Credits: Facet by huamidev, Nugget by leminlimez.");
+    }
+    if (s == SectionFreezeClock) {
+        return CyanideLocalized(@"Stops the live second hand on the Home Screen Clock app icon. It needs a respring to show, "
+               @"and stays after respring and reboot until you restore it.");
     }
     if (s == SectionLandscapeLock) {
         return CyanideLocalized(@"Keeps apps in landscape, however you hold the device. Control Center can only lock an iPhone in portrait. "
@@ -24414,7 +24438,8 @@ void cyanide_present_contact(UIViewController *host)
     }
 
     if (indexPath.section == SectionParallax || indexPath.section == SectionAirDrop ||
-        indexPath.section == SectionLiquidGlass) {
+        indexPath.section == SectionLiquidGlass ||
+        indexPath.section == SectionFreezeClock) {
         NSArray<NSDictionary *> *rows = [self rowsForSection:indexPath.section];
         if (indexPath.row < (NSInteger)rows.count) [self runSwitchAction:rows[indexPath.row][@"action"]];
         return;

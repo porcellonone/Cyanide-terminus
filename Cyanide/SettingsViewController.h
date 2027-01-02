@@ -57,6 +57,7 @@ typedef NS_ENUM(NSInteger, SettingsSection) {
     SectionDockBackground,
     SectionIconLayoutBackup,
     SectionLandscapeLock,
+    SectionFreezeClock,
     SectionCount,
 };
 

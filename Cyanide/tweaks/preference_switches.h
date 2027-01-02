@@ -15,7 +15,7 @@
 
 // Liquid Glass is left out of Settings → One-Time Changes for now: "Dock Without Glass"
 // paints the dock grey. 1 brings it back.
-#define CYANIDE_LIQUID_GLASS_AVAILABLE 0
+#define CYANIDE_LIQUID_GLASS_AVAILABLE 1
 
 typedef NS_ENUM(NSInteger, CYSwitchFile) {
     CYSwitchFileGlobal,    // SpringBoard's settings, through the global ones; needs a respring
@@ -30,6 +30,10 @@ extern NSString * const kCYSwitchNoWidgetHighlight;
 extern NSString * const kCYSwitchNoGlassShadows;
 extern NSString * const kCYSwitchNoGlassDock;
 extern NSString * const kCYSwitchNoGlassLockScreen;
+extern NSString * const kCYSwitchNoSpecularEverywhere;
+extern NSString * const kCYSwitchNoSpecularEverywhereAssertion;
+extern NSString * const kCYSwitchFlatIcons;
+extern NSString * const kCYSwitchFreezeClockSecondHand;
 
 // All blocking: off the main thread. None of them starts a kernel run.
 // nil if the file can't be read.

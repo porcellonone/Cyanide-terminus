@@ -30,6 +30,10 @@ NSString * const kCYSwitchNoWidgetHighlight = @"SBDisableWidgetSpecular";
 NSString * const kCYSwitchNoGlassShadows    = @"SBExcludeAllClearGlassShadows";
 NSString * const kCYSwitchNoGlassDock       = @"SBDisableGlassDock";
 NSString * const kCYSwitchNoGlassLockScreen = @"SBDisallowGlassLockScreen";
+NSString * const kCYSwitchNoSpecularEverywhere = @"SBDisableSpecularEverywhere";
+NSString * const kCYSwitchNoSpecularEverywhereAssertion = @"SBDisableSpecularEverywhereUsingLSSAssertion";
+NSString * const kCYSwitchFlatIcons = @"SBUseFlatIconsEverywhere";
+NSString * const kCYSwitchFreezeClockSecondHand = @"SBDisableClockIconSecondsHand";
 
 // { file name: { key: value before Cyanide's first change } }
 static NSString * const kSWOriginals = @"PreferenceSwitchOriginals";
