@@ -18256,6 +18256,8 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
         choice(kCYSwitchNoSpecularEverywhere, @"Remove Shine Everywhere"),
         choice(kCYSwitchNoGlassShadows,    @"Remove Clear Glass Shadows"),
         choice(kCYSwitchFlatIcons,         @"Flat App Icons"),
+        choice(kCYSwitchNoOuterRefraction, @"Disable Outer Refraction"),
+        choice(kCYSwitchNoGlassBorders,    @"Remove Glass Borders"),
         @{ @"kind": @"button", @"title": @"Apply Glass Settings", @"action": @"glass-apply" },
         @{ @"kind": @"button", @"title": @"Restore All Glass",    @"action": @"glass-restore" },
         @{ @"kind": @"button", @"title": @"Read Current Value",   @"action": @"glass-read" },
@@ -19681,7 +19683,7 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
     if (s == SectionLiquidGlass) {
         return CyanideLocalized(@"Choose what to remove, then tap Apply. Highlights are the bright edges around the glass. It needs a respring to show, "
                @"and stays after respring and reboot until you restore it. Apps keep their glass.\n\n"
-               @"Credits: Facet by huamidev, Nugget by leminlimez.");
+               @"Credits: Facet by huamidev, Nugget by leminlimez; refraction and border keys from Glasser (lara-f2).");
     }
     if (s == SectionFreezeClock) {
         return CyanideLocalized(@"Stops the live second hand on the Home Screen Clock app icon. It needs a respring to show, "

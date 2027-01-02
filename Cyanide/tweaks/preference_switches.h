@@ -33,6 +33,9 @@ extern NSString * const kCYSwitchNoGlassLockScreen;
 extern NSString * const kCYSwitchNoSpecularEverywhere;
 extern NSString * const kCYSwitchNoSpecularEverywhereAssertion;
 extern NSString * const kCYSwitchFlatIcons;
+extern NSString * const kCYSwitchNoOuterRefraction;
+// Numeric in the file (border opacity); @YES writes 0, @NO restores/removes it.
+extern NSString * const kCYSwitchNoGlassBorders;
 extern NSString * const kCYSwitchFreezeClockSecondHand;
 
 // All blocking: off the main thread. None of them starts a kernel run.

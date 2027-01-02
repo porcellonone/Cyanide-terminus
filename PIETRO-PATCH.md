@@ -2,7 +2,11 @@
 - Liquid Glass section enabled, reduced to: Remove Shine Everywhere
   (SBDisableSpecularEverywhere + SBDisableSpecularEverywhereUsingLSSAssertion),
   Remove Clear Glass Shadows (SBExcludeAllClearGlassShadows),
-  Flat App Icons (SBUseFlatIconsEverywhere).
+  Flat App Icons (SBUseFlatIconsEverywhere),
+  Disable Outer Refraction (SolariumDisableOuterRefraction),
+  Remove Glass Borders (UISolariumFloatingContentViewUnfocusedBorderOpacity = 0;
+  numeric key special-cased in preference_switches, Restore removes/restores it).
+  Refraction/border keys from Glasser (lara-f2, AGPL-3.0).
 - Freeze Clock Second Hand section (SBDisableClockIconSecondsHand).
 - Home hero card replaced by compact version/device line.
 Mechanism: Cyanide preference switches (.GlobalPreferences.plist via

@@ -33,6 +33,8 @@ NSString * const kCYSwitchNoGlassLockScreen = @"SBDisallowGlassLockScreen";
 NSString * const kCYSwitchNoSpecularEverywhere = @"SBDisableSpecularEverywhere";
 NSString * const kCYSwitchNoSpecularEverywhereAssertion = @"SBDisableSpecularEverywhereUsingLSSAssertion";
 NSString * const kCYSwitchFlatIcons = @"SBUseFlatIconsEverywhere";
+NSString * const kCYSwitchNoOuterRefraction = @"SolariumDisableOuterRefraction";
+NSString * const kCYSwitchNoGlassBorders = @"UISolariumFloatingContentViewUnfocusedBorderOpacity";
 NSString * const kCYSwitchFreezeClockSecondHand = @"SBDisableClockIconSecondsHand";
 
 // { file name: { key: value before Cyanide's first change } }
@@ -79,6 +81,14 @@ static BOOL sw_is_on(id value)
     return [value respondsToSelector:@selector(boolValue)] && [value boolValue];
 }
 
+// Glass borders are numeric: opacity 0 means the switch is on.
+static BOOL sw_is_on_key(NSString *key, id value)
+{
+    if ([key isEqualToString:kCYSwitchNoGlassBorders])
+        return [value respondsToSelector:@selector(doubleValue)] && [value doubleValue] == 0;
+    return sw_is_on(value);
+}
+
 // SpringBoard's own file wins over the global one. Cyanide never writes these
 // there, but other tools may have.
 static NSDictionary *sw_load_own(CYSwitchFile file)
@@ -92,7 +102,7 @@ NSDictionary<NSString *, NSNumber *> *cy_switches_read(CYSwitchFile file, NSArra
     NSDictionary *plist = sw_load(sw_name(file)), *own = sw_load_own(file);
     if (!plist) return nil;
     NSMutableDictionary *result = [NSMutableDictionary dictionary];
-    for (NSString *key in keys) result[key] = @(sw_is_on(own[key] ?: plist[key]));
+    for (NSString *key in keys) result[key] = @(sw_is_on_key(key, own[key] ?: plist[key]));
     return result;
 }
 
@@ -117,7 +127,7 @@ static BOOL sw_clear_own(NSString *key, BOOL wanted)
     BOOL synced = CFPreferencesSynchronize((__bridge CFStringRef)domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost);
     for (int i = 0; i < (synced ? 20 : 4); i++) {
         id now = sw_load(name)[key];
-        if (!now || sw_is_on(now) == wanted) return YES;
+        if (!now || sw_is_on_key(key, now) == wanted) return YES;
         usleep(250000);
     }
     log_user("[SWITCH] SpringBoard's own settings have another value for %s, from another tool. iOS did not let Cyanide change it.\n",
@@ -140,9 +150,10 @@ static BOOL sw_write(CYSwitchFile file, NSDictionary<NSString *, NSNumber *> *ch
     NSMutableDictionary *edits = [NSMutableDictionary dictionary];
     for (NSString *key in changes) {
         BOOL on = changes[key].boolValue;
-        if (sw_is_on(plist[key]) == on) continue;   // also leaves an explicit "off" alone
+        if (sw_is_on_key(key, plist[key]) == on) continue;   // also leaves an explicit "off" alone
         if (on && plist[key]) originals[key] = plist[key];
-        edits[key] = on ? @YES : originals[key] ?: NSNull.null;
+        edits[key] = on ? ([key isEqualToString:kCYSwitchNoGlassBorders] ? @0 : @YES)
+                        : originals[key] ?: NSNull.null;
     }
     if (edits.count) {
         // Saved before the change: a crash in between must not lose them.
@@ -155,7 +166,7 @@ static BOOL sw_write(CYSwitchFile file, NSDictionary<NSString *, NSNumber *> *ch
     }
     BOOL ok = YES;
     NSDictionary *now = sw_load(name);
-    for (NSString *key in changes) ok = ok && now && sw_is_on(now[key]) == changes[key].boolValue;
+    for (NSString *key in changes) ok = ok && now && sw_is_on_key(key, now[key]) == changes[key].boolValue;
     if (ok) {
         for (NSString *key in changes) if (!changes[key].boolValue) [originals removeObjectForKey:key];
         all[name] = originals.count ? originals : nil;
@@ -175,7 +186,7 @@ BOOL cy_switches_set(CYSwitchFile file, NSDictionary<NSString *, NSNumber *> *ch
               (!terminus_sbx_is_escaped() && terminus_sbx_escape(nil) && sw_write(file, changes));
     NSDictionary *own = sw_load_own(file);
     for (NSString *key in changes)
-        if (ok && own[key] && sw_is_on(own[key]) != changes[key].boolValue) ok = sw_clear_own(key, changes[key].boolValue);
+        if (ok && own[key] && sw_is_on_key(key, own[key]) != changes[key].boolValue) ok = sw_clear_own(key, changes[key].boolValue);
     if (ok && file == CYSwitchFileSharing) (void)notify_post("com.apple.Sharing.prefsChanged");
     log_user("[SWITCH] %s: %s\n", sw_name(file).UTF8String, ok ? "saved" : "not saved");
     return ok;
