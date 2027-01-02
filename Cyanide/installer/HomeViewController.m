@@ -61,7 +61,7 @@ static const BOOL kHomeToolsAvailable = NO;
     self.title = @"Home";
     self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
     CYUseTabTitle(self);
-    self.navigationItem.title = @"Cyanide";
+    self.navigationItem.title = @"Scimmietta";   // Pietro build: personal title, bundle/display name unchanged
 
     self.scrollView = [[UIScrollView alloc] init];
     self.scrollView.translatesAutoresizingMaskIntoConstraints = NO;

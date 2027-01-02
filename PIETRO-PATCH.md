@@ -10,5 +10,7 @@
 - Freeze Clock Second Hand section (SBDisableClockIconSecondsHand).
 - Home hero card replaced by compact version/device line; Packages/Sources
   quick-action buttons removed (they duplicate the tab bar), Tools kept.
+  Home title shows "Scimmietta" (visible title only; bundle ID and installed
+  display name unchanged, so install-over keeps working).
 Mechanism: Cyanide preference switches (.GlobalPreferences.plist via
 preference_switches), persistent until restored, respring to apply.
