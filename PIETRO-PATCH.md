@@ -8,6 +8,7 @@
   numeric key special-cased in preference_switches, Restore removes/restores it).
   Refraction/border keys from Glasser (lara-f2, AGPL-3.0).
 - Freeze Clock Second Hand section (SBDisableClockIconSecondsHand).
-- Home hero card replaced by compact version/device line.
+- Home hero card replaced by compact version/device line; Packages/Sources
+  quick-action buttons removed (they duplicate the tab bar), Tools kept.
 Mechanism: Cyanide preference switches (.GlobalPreferences.plist via
 preference_switches), persistent until restored, respring to apply.

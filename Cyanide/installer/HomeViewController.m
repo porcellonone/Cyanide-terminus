@@ -106,7 +106,7 @@ static const BOOL kHomeToolsAvailable = NO;
     self.liveTweaks.hidden = !self.liveTweaks.hasTweaks;
     [self.stack addArrangedSubview:self.liveTweaks];
     [self.stack addArrangedSubview:[self buildHero]];
-    [self.stack addArrangedSubview:[self buildQuickActions]];
+    // Pietro build: no Packages/Sources quick actions, they duplicate the tab bar.
     self.showsGetStarted = [NSUserDefaults.standardUserDefaults boolForKey:kHomeShowsGetStarted];
     // Only what can be used: without QuickLoader and sources there's no card.
     BOOL anythingToStart = !ios27_unavailable_key(kSettingsQuickLoaderEnabled) || repotweaks_sources_enabled();
