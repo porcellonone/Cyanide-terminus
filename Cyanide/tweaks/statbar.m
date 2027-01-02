@@ -403,7 +403,7 @@ bool statbar_stop_in_session(void)
     uint64_t app = r_msg2_main(UIApplication, "sharedApplication", 0, 0, 0, 0);
     if (!r_is_objc_ptr(app)) return false;
 
-    uint64_t assocKey = r_sel("darkswordStatBarOverlayWindow");
+    uint64_t assocKey = r_sel("cyanideStatBarOverlayWindow");
     if (!assocKey) return false;
 
     uint64_t win = r_dlsym_call(R_TIMEOUT, "objc_getAssociatedObject",
@@ -756,7 +756,7 @@ static bool statbar_install_overlay(NSString *text, bool showNet, bool showCPU, 
         return false;
     }
 
-    uint64_t assocKey = r_sel("darkswordStatBarOverlayWindow");
+    uint64_t assocKey = r_sel("cyanideStatBarOverlayWindow");
     if (!assocKey) {
         statbar_release_remote_obj(textObj);
         printf("[STATBAR] overlay: assoc key failed\n");

@@ -1,88 +1,114 @@
+## Install
+
+**For iOS 27.0 to 27.2.1 only.** Check [Supported devices](#supported-devices) first.
+
+<h3 align="center">
+<a href="https://altdirect.app/?url=https://raw.githubusercontent.com/kolbicz/Cyanide-terminus/main/source.json"><img src="https://altdirect.app/assets/png/AltSource_Blue.png" width="200" alt="Add AltSource"></a>
+&nbsp;
+<a href="https://github.com/kolbicz/Cyanide-terminus/releases"><img src="https://altdirect.app/assets/png/Download_Blue.png" width="200" alt="Download the IPA"></a>
+&nbsp;
+<a href="https://flekstore.com/Cyanide"><img src="screenshots/flekstore-badge.png" width="200" alt="Install from FlekSt0re"></a>
+</h3>
+
+Open this page on your iPhone or iPad. **Add AltSource** adds the source in AltStore,
+SideStore and others (via [AltDirect](https://altdirect.app)), or add it by hand:
+
+```
+https://raw.githubusercontent.com/kolbicz/Cyanide-terminus/main/source.json
+```
+
+**Download .ipa** opens the releases, so you can sign Cyanide yourself. **Install from
+FlekSt0re** opens Cyanide on [FlekStore](https://flekstore.com/Cyanide).
+
 ## Supported devices
 
-**iPhone and iPad running iOS/iPadOS 17.0 – 18.7.1 or 26.0 – 26.0.1 (DarkSword), plus selected iOS 27 builds through the Terminus ANE primitive.**
+**Selected iPhones and iPads on iOS 27.0 – 27.2.1, through the Terminus ANE primitive.** Each model and build needs its own offsets, so only the ones listed here work.
 
 | | |
 | --- | --- |
-| ✅ Supported | iOS/iPadOS **17.0 – 18.7.1** (DarkSword) |
-| ✅ Supported | iOS/iPadOS **26.0 – 26.0.1** (DarkSword) |
-| 🧪 Terminus (beta) | iPhone 17 Pro Max (`iPhone18,2`) on iOS **27.0.1** (`24A446`) — tweaks confirmed applying on-device; see [Beta 1](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-1) |
-| 🧪 Terminus (in progress) | iPhone 11 / 11 Pro / SE (2nd generation) on iOS **27.2.1** (`24B156`) — kernel read/write works, but the in-memory SpringBoard tweak layer does not run yet |
-| ❌ Not supported | iOS 16.x and earlier, **18.7.2 – 25.x**, **26.1 and later** on the DarkSword path; any iOS 27 device/build without an exact Terminus profile |
+| 🧪 Terminus (beta) — iPhones | Tweaks confirmed through Beta 11: iPhone 11 on **27.2**; iPhone 11 Pro on **27.2.1**; iPhone 12, 12 mini, 12 Pro and 12 Pro Max on **27.0.1**, and the 12 Pro on **27.0**; iPhone 13 on **27.0** and **27.2.1**; iPhone 13 Pro and 13 Pro Max on **27.0.1**; iPhone 14 on **27.0.1** and **27.2.1**; iPhone 14 Pro on **27.0** and **27.0.1**; iPhone 15 Pro on **27.2.1**; iPhone 15 Pro Max on **27.0.1**, **27.2** and **27.2.1**; iPhone 16 on **27.2.1**; iPhone 16 Pro on **27.0.1** and **27.2.1**; iPhone 16 Pro Max on **27.0.1** and **27.2.1**; iPhone 17 on **27.0**, **27.0.1**, **27.2** and **27.2.1**; iPhone 17 Pro on **27.0**, **27.0.1** and **27.2.1**; iPhone 17 Pro Max on **27.0**, **27.0.1**, **27.2** and **27.2.1**; iPhone Air on **27.0** and **27.0.1**; iPhone 18 Pro on **27.0.1**, **27.2** and **27.2.1**; iPhone 18 Pro Max on **27.0.1**, **27.2** and **27.2.1**; iPhone Duo on **27.2.1**. See [Beta 11](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-11). |
+| 🧪 Terminus (beta) — iPads | iPad Air 4 (`iPad13,1`) on **27.0**; iPad Air 5 (`iPad13,16`, `iPad13,17`) on **27.0**, and `iPad13,17` on **27.0.1**; iPad Pro 11-inch M1 (`iPad13,6`) on **27.0.1**; iPad (A16) Wi-Fi (`iPad15,7`) on **27.2**; iPad mini (A17 Pro) Wi-Fi + Cellular (`iPad16,2`) on **27.0.1**; iPad Pro 11-inch M4 (`iPad16,3`) on **27.2.1**; iPad Pro 13-inch M4 (`iPad16,5`) on **27.0** and **27.0.1**; iPad Pro 11-inch M5 (`iPad17,1`) on **27.0** and **27.0.1**; iPad Pro 13-inch M5 (`iPad17,4`) on **27.0.1**. |
+| 🧪 Terminus (new in Beta 12) | Tweaks confirmed with test builds of [Beta 12](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-12); these need Beta 12 or later: iPhone 12 mini (`iPhone13,1`) on **27.2.1** (`24B156`), iPad Pro 11-inch M1 (`iPad13,4`) on **27.2.1** (`24B156`) and iPad Air 4 (`iPad13,1`) on **27.2** (`24B119`). Testers have since confirmed the iPhone 11 (`iPhone12,1`) on **27.2.1** (`24B156`), the iPhone 12 mini (`iPhone13,1`) on **27.2** (`24B119`), the iPhone 12 Pro Max (`iPhone13,4`) on **27.2** (`24B119`), the iPhone 12 (`iPhone13,2`) on **27.2.1** (`24B156`) and the iPad mini (A20 Pro) Wi-Fi + Cellular (`iPad19,2`) on **27.2.1** (`24B8156`). |
+| 🧪 Terminus (Experimental) | Every other model/build pair that the [support matrix](SUPPORT-MATRIX.md) marks Experimental may be tried by enabling Experimental mode. They have not been confirmed on a device unless listed above, and a run may fail or restart it. |
+| 🧪 Terminus (iOS betas) | Other iOS 27 beta builds admit kernel access and tools that change files. Since Beta 12, tweaks can turn on there too if the check during the run (live proof) passes. Already confirmed: iPhone 16 Pro Max (`iPhone17,2`) on 27.2 beta 2 (`24B5089g`), iPhone 16 Pro (`iPhone17,1`) on 27.0 beta 4 (`24A5390f`, Beta 12 or later), iPad Air 5 (`iPad13,16`) on 27.0 beta 8 (`24A5430a`, Beta 12 or later) and iPad Pro 13-inch M5 (`iPad17,3`) on 27.0 beta 4 (`24A5390f`). |
+| 🧪 Terminus (A13, preliminary) | iPhone 11 / 11 Pro / 11 Pro Max / SE (2nd generation) on **27.0.1** (`24A446`) and **27.0** (`24A437`), and the iPhone 11 on its release candidate (`24A435`) are admitted for tester validation. The iPhone 11 on 27.0.1 still stops before kernel access ([#53](https://github.com/kolbicz/Cyanide-terminus/issues/53)); the others have not been run. iPhone 11 Pro on 27.2.1 is confirmed above; on the iPhone 11 Pro Max with 27.2.1, kernel access and a wallpaper import worked, but tweaks are untested ([#299](https://github.com/kolbicz/Cyanide-terminus/issues/299)). |
+| ❌ Not supported | iOS 26 and earlier, iOS **27.3** and later including its betas, A12 iPads (`iPad8,*` and `iPad11,*`: ANE subtype 1 has no carrier plan), and any pair the [support matrix](SUPPORT-MATRIX.md) does not list as Supported or Experimental. |
 
-**Memory Integrity Enforcement (iPhone 17 / A19 and M5) blocks the DarkSword exploit, not the Terminus ANE primitive.** On iOS 27, Cyanide uses [Terminus](https://github.com/Revealer-team/Terminus) and admits only exact machine/build pairs whose kernel offsets and ANE geometry have been ported. The iPhone 17 Pro Max has now been run on-device and applies tweaks; the A13 rows (iPhone 11 / 11 Pro / SE 2) acquire kernel read/write but cannot yet apply tweaks. Unknown iOS 27 targets fail before ANE initialization.
+**Find your device:** the [device search](https://kolbicz.github.io/Cyanide-terminus/) shows what to expect on your model and iOS version, with the tester reports. The same list is in the [support matrix](SUPPORT-MATRIX.md#find-your-device).
 
-> **Terminus status (iOS 27 is early beta — expect breakage):** on the iPhone 17 Pro Max (27.0.1) the full chain runs end to end: it acquires kernel read/write, opens the SpringBoard channel, and applies tweaks. On the A13 rows (iPhone 11 / 11 Pro / SE 2, 27.2.1) the primitive's profile is validated and Cyanide reaches kernel read/write and opens the SpringBoard channel, but the in-memory RemoteCall arm into SpringBoard fails, so no tweak runs there yet. Frameworks were checked against both 27.0.1 (`24A446`) and 27.2.1 (`24B156`); the gap on A13 is the SpringBoard injection layer, not iOS version compatibility.
+**Device not listed?** The [support matrix](SUPPORT-MATRIX.md) lists every model and build with a kernel profile and how it is admitted, including the Experimental ones. On iOS 27 each device and build needs its own offsets. See [Adding a device](CONTRIBUTING-offsets.md): you can request yours from the app's **Share Device Info** button, derive offsets from Apple's kernelcache without the device, or test unverified profiles.
 
-**iOS 15 and 16 are out of scope by choice, not by limitation.** Every device on
-those versions is jailbreakable with
-[Dopamine](https://github.com/opa334/Dopamine), so Cyanide has nothing to add —
-use that instead.
+**Memory Integrity Enforcement (iPhone 17 / A19 and M5) does not block the Terminus ANE primitive.** On iOS 27, Cyanide uses [Terminus](https://github.com/Revealer-team/Terminus) and admits only exact machine/build pairs whose kernel offsets and ANE geometry have been ported. The iPhone 17 Pro Max has now been run on-device and applies tweaks; the A13 SpringBoard Legacy RemoteCall path is enabled and the iPhone 11 Pro applied a tweak in testing. Unknown iOS 27 targets fail before ANE initialization.
 
-iOS 17 is deliberately supported in full, including versions a jailbreak already
-covers. Coverage there depends on the device, and Cyanide does not jailbreak the
-device at all: tweaks are applied in memory for the current boot, so apps that
-refuse to run on a jailbroken device are unaffected.
+> **Terminus status (Beta 12, iOS 27 is early beta — expect breakage):** Beta 5 moved the primitive to the newer upstream Terminus core. On the iPhone 11 Pro (27.2.1) it passes kernel read/write, the A13 Legacy RemoteCall and target-memory self-tests, and a Zero Wake Animation run; steady-state A13 calls now use the socket carrier, cutting the self-test from 132 s to 39.5 s and the Hide App Library run to 65 s without restarting SpringBoard. The same A13 path is enabled on 27.2, but other A13 models and builds have not been run on-device. A13 on 27.0.1 (`24A446`) and 27.0 (`24A437`) is preliminary and failed on a tester's iPhone 11 with 27.0.1. On the iPhone 17 Pro Max (27.0.1) the new core, live layout resolver and 42-bit Duo RemoteCall self-tests pass, including handler cleanup, and a 3,355-call tweak run completed in 23.0 s after the RemoteCall speed fix. **The iPad Air 5 (`iPad13,17`) is supported from Beta 6 on 27.0 and 27.0.1; almost every other iPad can be tried in Experimental mode.** Other device results in the table come from earlier betas unless a confirmed-device row lists them. The 39-bit Legacy RemoteCall engine now backs A13 sessions; the 42-bit path still uses Cyanide's existing orchestration layer.
 
-On the DarkSword path, any iPhone or iPad on a supported version should work,
-including A-series and M-series iPads. There is no separate device whitelist:
-Cyanide checks the iOS version and finds its kernel offsets by scanning, so
-hardware from older A-series through A18 is handled by the same code. On iOS 27
-the Terminus backend is the opposite: it is tied to an exact machine/build
-profile, and it fails closed on anything else.
+**On iOS 17.0 – 18.7.1 or 26.0 – 26.0.1?** Use
+[Cyanide 1.x](https://github.com/kolbicz/Cyanide/releases/latest) instead. This
+version only runs on iOS 27.
 
-Confirmed working on iPhone 16 Pro Max (iOS 18.5), iPhone 15 Pro Max
-(iOS 17.3.1) and M-series iPad.
-
-> **Note:** on the DarkSword path, iPhone 17 and newer (`iPhone18,x` and above)
-> and M5 iPads (`iPad17,x` and above) are refused up front by model
-> identifier, so you get a clear message rather than a failed exploit. The
-> Terminus path admits only the exact rows listed above.
+Cyanide does not jailbreak the device: tweaks are applied in memory for the
+current boot. It is tied to exact machine and build profiles, and refuses to run
+on anything else.
 
 ## Tweaks
 
-Installed from the in-app Installer. Most tweaks are applied in memory for the
+Installed from the in-app Installer, except the one-shot tweaks under
+[Settings → One-Time Changes](#settings--one-time-changes). Most tweaks are applied in memory for the
 current boot, and a respring undoes them. A few write files or system settings
 that last beyond a respring or reboot: the OTA blocker, the call recording
-sound, Hide Home Bar, Passcode Style, Lock Screen Duration, Watch Pairing
-Override, Supervision and the Daemon Manager stay until you switch them off in Cyanide, and
+sound, Passcode Style, Lock Screen Timeout, Parallax, AirDrop for
+Everyone, Automation Banners, Watch Pairing, Supervision and the Daemon Manager stay until you switch them off in Cyanide, and
 the Cache Cleaner deletes what you select.
+
+On iOS 27 (Terminus), **OTA Updates**, **Supervision**, **Watch Pairing Override**,
+**MobileGestalt** and **Call Recording Sound** use Terminus sandbox-extension
+tokens for `/` and `/private/var` plus APFS inode owner/mode writes, so they edit
+data-volume files rather than the sealed system volume. They are enabled in the
+UI but **not yet tested on a physical device** (see
+[FILE-BASED-TWEAKS-PLAN.md](FILE-BASED-TWEAKS-PLAN.md) for verification steps and
+remaining tools). Block Updates
+in **OTA Updates** was tested on an iPhone 11 Pro with 27.2.1.
+
+StatBar, NSBar, NiceBar Lite, Axon Lite, Gravity Lite and Dynamic Stage Lite are
+no longer offered. They only worked while Cyanide stayed open. For tweaks like
+these on iOS 27, see [jinsb](https://github.com/34306/jinsb), a separate app.
 
 ### Home Screen
 
 | Tweak | What it does |
 | --- | --- |
-| **SBCustomizer** | Custom dock, grid, app placement, and page counts |
-| **Home Layout Extras** | Extra home/dock padding and per-icon scaling |
-| **Hide Home Bar** | Hide the bottom home indicator |
+| **SBCustomizer** | Custom dock, grid, and app placement |
+| **Home Layout Extras** | Extra home/dock padding and icon scaling. Badges match the icon size, or get a size of their own |
 
 ### SpringBoard
 
 | Tweak | What it does |
 | --- | --- |
-| **Axon Lite** | Group Notification Center requests by app |
 | **App Switcher Grid** | Grid-style app switcher |
-| **iPad Dock** | iPad-style Dock with the App Library button |
+| **Auto-Close Switcher Cards** | Remove an app's switcher card when it quits |
+| **iPad Dock** | iPad-style Dock with the App Library button. Choose how many recent apps it shows (1 to 8), or turn them or the App Library button off, and set its distance from the bottom |
 | **Locked App Previews** | Notification previews for apps locked with Face ID (iOS 18+) |
-| **CarPlay without Siri** | Lifts iOS 18's "To use CarPlay, enable Siri" lock-out while Siri stays off, per connection: Control Center button, Shortcuts action (for a "When CarPlay connects" automation), `cyanide://carplay` or Run |
-| **SpringBoard Tools** | Apply the dock, folder and Control Center look from Settings → Lara with the other tweaks |
-| **Lock Screen Duration** | Keep the lock screen awake longer |
+| **CarPlay without Siri** | Lifts iOS 18's "To use CarPlay, enable Siri" lock-out while Siri stays off. Run it while the car is connected; CarPlay is then kept running for the next connections, until a restart (new, not tested in a car yet): Control Center button, Shortcuts action (for a "When CarPlay connects" automation), `cyanide://carplay` or Run |
 | **QuickLoader** | Executes custom .js code |
 | **Disable App Library** | Remove the App Library page |
+| **Disable Today View** | Remove the widgets page left of the first home screen page |
 | **Disable Icon Fly-In** | Skip the icon spring animation |
+| **Carrier Alias** | Your own names for your carriers, on one or two lines; only the label changes |
+| **Cylinder** | All 62 of Cylinder's page effects and nine more, played as you swipe between home screen pages |
+| **PlsDontCrack** | iPhone Duo: icons follow the hinge while the phone is folded or opened, with eight effects that replace iOS's own or combine with it |
+| **Circle Icons** | Round app and folder icons on the home screen and in the Dock, from slightly rounder to a full circle. Choose where: Home Screen, Dock, open folders, App Library |
+| **CC Toggles** | Three Control Center buttons that work at once, without opening Cyanide: Location Services on or off, respring, and reboot |
+| **Clear Backgrounds** | Folders without their glass background, closed, open or both |
+| **Force 120 Hz** | Asks for 120 Hz whenever something moves, in apps and, if you like, on the Home Screen. For 120 Hz screens; uses more battery |
+| **Icon Layout Backup** | Save where your icons are each time you open an app or lock the device, and bring them back after a respring or restart. Export the layout as a file, or import one |
 | **Hide New App Dots** | No blue dot next to new or updated apps |
+| **Hide Dock Background** | No glass or blur behind the Dock icons, or a color of your own, solid or see-through |
+| **Spotlight Dismiss** | Go home from something you opened in Spotlight, and you land on the Home Screen instead of the search. iPhone only |
+| **Hide Page Dots** | No page dots on the Home Screen; the Search button stays. Optionally keeps the empty slider in view |
 | **Zero Wake Animation** | Snap on instantly when waking |
 | **Zero Backlight Fade** | Instant lock/unlock backlight |
 | **Double-Tap to Lock** | Lock with a wallpaper double-tap |
 | **Drag Coefficient** | Custom SpringBoard animation speed multiplier |
-
-### Status Bar
-
-| Tweak | What it does |
-| --- | --- |
-| **StatBar** | Battery temperature + free RAM overlay |
-| **NSBar** | Network speed overlay in the status bar |
-| **NiceBar Lite** | NiceBar-style status labels |
 
 ### Theming
 
@@ -90,27 +116,35 @@ the Cache Cleaner deletes what you select.
 | --- | --- |
 | **SnowBoard Lite** | Local SnowBoard-style icon themes |
 | **LiveWP** | Video wallpaper for Home and Lock Screen |
-| **Passcode Style** | Custom Lock Screen passcode keypad artwork |
 
 ### System
 
 | Tweak | What it does |
 | --- | --- |
-| **Powercuff** | Underclock the CPU/GPU thermal pressure |
+| **Powercuff** | Slows the CPU and GPU down by simulating heat. A manual tool in Settings → System, not part of a run; stays on until you turn it off or restart |
 | **Location Simulator** | CoreLocation static point simulation, plus a Location Services on/off switch |
-| **Watch Pairing Override** | Pair a newer watch or revive an older one |
-| **Call Recording Sound** | Silence disclosure start/stop sounds |
-| **OTA Updates** | Enable or disable over-the-air system updates |
 | **Supervision** | Mark the device as supervised (organization "Cyanide"), so supervised-only profile restrictions can be installed |
+| **Hotspot TTL / Hop Limit** | Experimental in-memory IPv4 TTL / IPv6 hop-limit controls and diagnostics. The globals are resolved from each exact kernelcache via its sysctl table, so the tool follows kernel changes without a per-build address table |
 
 ### Beta
 
 | Tweak | What it does |
 | --- | --- |
-| **Dynamic Stage Lite** | Two floating app windows, iPad-style |
 | **FastLockX Lite** | Face ID retry + unlock controls |
 
 ## Tools
+
+On iOS 27, Wallet Card Art, Tendies and Passcode Style open files through
+hotd0g under `/private/var/mobile`, so they need no exploit run. The File
+Browser no longer uses hotd0g: it starts at `/` and needs Terminus kernel
+access (or this boot's cached root tokens) to lift its sandbox. Its optional
+read-only Root Access is available on supported devices. To back up app data or
+clean app caches on iOS 27, use [WQ Files](https://github.com/kolbicz/WQFiles),
+which needs no kernel access.
+
+System Info works on iOS 27 without its app sizes list. Its battery details
+need kernel access, and it asks before starting a run. The Reboot button needs a
+Run since Cyanide was last opened.
 
 ### Settings → Lara
 
@@ -127,31 +161,52 @@ his permission.
 | **3-App Limit** | Free the 3-app slots of a free Apple ID's sideloaded apps |
 | **Wallet Card Art** | Replace a Wallet card's picture with your own (cosmetic, restorable) |
 | **App Decrypt** | Make a decrypted IPA of an installed App Store app |
-| **SpringBoard Tools** | Your own tint and blur, or none, for the dock, folders, Control Center, notifications and the app switcher |
 | **Font Overwrite** | Replace the system font, its italic and monospaced variants, or the Lock Screen clock, in memory only; plain fonts are adapted on the device |
+| **MobileGestalt** | Change the values iOS uses to decide which features your device has |
+| **Tendies Wallpapers** | Import `.tendies` wallpapers |
 
-### Settings → Gravity Lite
+### Settings → One-Time Changes
 
-Make home-screen icons fall with physics, steered by tilting the device. Not
-an Installer package: Activate and Deactivate on its Settings page.
+These write a file or setting once, so they are not in the Installer.
+
+| Tweak | What it does |
+| --- | --- |
+| **Lock Screen Timeout** | Keep the lock screen awake longer |
+| **Parallax** | Stop the wallpaper and icons from moving when you tilt the phone (iOS 27) |
+| **AirDrop for Everyone** | Remove the 10-minute limit on receiving from everyone (iOS 27) |
+| **Automation Banners** | Hide Shortcuts' "Running your automation" banner |
+| **Passcode Style** | Custom Lock Screen passcode keypad artwork |
+| **OTA Updates** | Enable or disable over-the-air system updates. Where iOS 27 forces its update services on, it blocks their update checks instead |
+| **Watch Pairing** | Pair a newer watch or revive an older one |
+| **Call Recording Sound** | Silence disclosure start/stop sounds |
+| **Hide Home Bar** | Hide the bottom home indicator, until the next respring |
+| **Landscape Lock** | Lock the rotation in landscape, which Control Center can't do on an iPhone. Stays until you turn it off |
 
 ### Settings → System
 
 | Tool | What it does |
 | --- | --- |
-| **Process Viewer** | Running processes, with details and actions |
+| **Process Viewer** | Userspace process snapshots, live metrics and details; Force Quit uses the kernel-backed viewer (not on iOS 27) |
 | **File Browser** | Browse the file system, with a plist editor and optional read-only root access |
 | **Daemon Manager** | Turn system daemons off or on (persists) |
 | **System Info** | Device, battery and kernel access details |
-| **Cache Cleaner** | Delete selected caches |
+| **Cache Cleaner** | Delete selected caches. On iOS 27 it is called **System Cleanup** and only deletes crash logs; use [WQ Files](https://github.com/kolbicz/WQFiles) for app caches |
 
-**Location Services** can also be switched from a Control Center control
-(iOS 18) or a Shortcuts / Action button action (iOS 17 and later).
+Process Viewer uses MetricMeasurement userspace APIs. Opening and refreshing it
+does not start Terminus or acquire kernel R/W. The timer button sets **Auto
+Refresh** to Off, 1, 2, 5 or 10 seconds; it pauses while the viewer or app is
+in the background, and captures never overlap.
 
-**Respring** and **Reboot** are also Control Center buttons (iOS 18) and
-Shortcuts / Siri / Action button actions (iOS 17 and later), and can be opened
-as `cyanide://respring` and `cyanide://reboot` links once "Respring and reboot
-links" is on. Reboot needs kernel access from an earlier run.
+**Location Services** can also be switched with a Shortcuts / Action button
+action (iOS 17 and later), which opens Cyanide.
+
+**Respring** and **Reboot** are also Shortcuts / Siri / Action button actions
+(iOS 17 and later), and can be opened as `cyanide://respring` and
+`cyanide://reboot` links once "Respring and reboot links" is on. Reboot needs
+kernel access from an earlier run.
+
+The three **CC Toggles** buttons in Control Center (iOS 18) do the same without
+opening Cyanide. They need one Cyanide run after each respring or restart.
 
 **CarPlay without Siri** is also a Control Center button (iOS 18), a Shortcuts
 action and a `cyanide://carplay` link. For hands-free use, create a personal
@@ -165,8 +220,6 @@ Under **Settings → Launch Options**:
 
 | Option | |
 | --- | --- |
-| **A18 exploit path** | `pe_v3` (default), `pe_v1` (compatibility) or `pe_v2` (legacy fallback). A18/M4 only. |
-| **A18 interleaved search, memory shaping, bounded search** | Fine-tuning for the `pe_v1` path. A18/M4 only. |
 | **Auto-retry failed chain runs** | Re-run the chain automatically after a miss, up to an attempt cap. |
 | **Controlled panic on injection wedge** | Diagnostic: write the log and panic on purpose instead of waiting for a watchdog reset. |
 | **Tweak apply speed** | Compatible / Fast / Fastest. Higher settings cut the delay paid between the remote calls that apply a tweak. |
@@ -175,7 +228,7 @@ Under **Settings → Launch Options**:
 | **Respring and reboot links** | Allow `cyanide://respring` and `cyanide://reboot` links (off by default). |
 | **Repo sources** | Show or hide the Sources tab and repo tweaks. |
 | **Apply Installer changes right away** | With saved kernel access, activating or deactivating a tweak applies just that tweak at once instead of queueing it (on by default). |
-| **Keep app alive in background** | Needed by tweaks that keep running while Cyanide is backgrounded. |
+| **Keep app alive in background** | Lets scripts with timers and longer tasks go on while Cyanide is in the background. |
 
 Each tweak has its own section in Settings once installed.
 
@@ -198,18 +251,18 @@ Some of its information may be outdated.
 <summary>Archived project README</summary>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/kolbicz/cyanide/main/Cyanide/Assets.xcassets/AppIcon.appiconset/icon-ios-1024x1024.png" alt="Cyanide" width="160">
+  <img src="https://raw.githubusercontent.com/kolbicz/Cyanide-terminus/main/Cyanide/Assets.xcassets/AppIcon.appiconset/icon-ios-1024x1024.png" alt="Cyanide" width="160">
 </p>
 
 <h1 align="center">Cyanide</h1>
 
-**By [@zeroxjf](https://github.com/zeroxjf)** — an iOS tweak runner built on top of the DarkSword kernel r/w primitive.
+**By [@zeroxjf](https://github.com/zeroxjf)** — an iOS tweak runner built on top of the Terminus kernel r/w primitive.
 
 Cyanide is a fork of [`wh1te4ever/darksword-kexploit-fun`](https://github.com/wh1te4ever/darksword-kexploit-fun)
-for iOS kernel research. It wraps the native DarkSword kernel stages in an
+for iOS kernel research. This version no longer contains the DarkSword exploit:
+on iOS 27 it uses [Terminus](https://github.com/Revealer-team/Terminus). It adds an
 Objective-C iOS app, restructures the UI as an Installer/Settings split, and
-adds a few reliability fixes for repeated local testing. It does not ship
-the browser-delivered WebKit/dyld parts of the original DarkSword chain.
+adds a few reliability fixes for repeated local testing.
 
 ## Project Status
 
@@ -225,23 +278,10 @@ disabled until someone finishes and verifies them.
 open under AGPL-3.0 so anyone can fork it, study it, reuse it, or continue it
 under the license terms.
 
-## Install
-
-Open this page on your iPhone/iPad and tap one of the buttons below.
-
-<p align="center">
-  <a href="https://celloserenity.github.io/altdirect/?url=https://raw.githubusercontent.com/kolbicz/cyanide/main/source.json" target="_blank">
-    <img src="https://github.com/CelloSerenity/altdirect/blob/main/assets/png/AltSource_Blue.png?raw=true" alt="Add AltSource" width="200">
-  </a>
-  <a href="https://github.com/kolbicz/cyanide/releases/latest" target="_blank">
-    <img src="https://github.com/CelloSerenity/altdirect/blob/main/assets/png/Download_Blue.png?raw=true" alt="Download .ipa" width="200">
-  </a>
-</p>
-
 ## Feedback
 
-- [Report a bug](https://github.com/kolbicz/cyanide/issues/new?template=bug_report.yml)
-- [Request a feature](https://github.com/kolbicz/cyanide/issues/new?template=feature_request.yml)
+- [Report a bug](https://github.com/kolbicz/Cyanide-terminus/issues/new?template=bug_report.yml)
+- [Request a feature](https://github.com/kolbicz/Cyanide-terminus/issues/new?template=feature_request.yml)
 
 ## Beta Tweaks
 
@@ -254,29 +294,18 @@ partial behavior.
 These tweaks have been tested on iOS 18.x and 26.x. Expect version drift in
 SpringBoard and related daemons to break things on other releases.
 
-### Status Bar
-
-- **StatBar**: battery temperature and free-RAM overlay anchored to the
-  SpringBoard status bar, with optional C/F and network-speed display.
-- **NSBar**: compact live download/upload speed overlay for the status bar,
-  with selectable corner/center positions. Ported from
-  [`d1y/cyanide-ios`](https://github.com/d1y/cyanide-ios).
-- **NiceBar Lite**: configurable status-bar-adjacent labels for custom text,
-  date/time formats, battery, memory, traffic, uptime, IP address, disk,
-  thermal state, and other live readouts. Ported from
-  [`d1y/cyanide-ios`](https://github.com/d1y/cyanide-ios).
-
 ### Home Screen Layout
 
-- **SBCustomizer**: dock icon count, home-screen columns/rows, and hidden icon
-  labels.
+- **SBCustomizer**: dock icon count (iPhone), home-screen columns/rows with an
+  optional separate landscape grid on iPad, and hidden icon labels.
 - **Home Layout Extras**: extra padding around the home grid and dock, plus
   per-icon scale for home and dock icons. Stacks on top of SBCustomizer.
 
 ### Performance
 
 - **Powercuff**: CPU/GPU underclocking through simulated `thermalmonitord`
-  pressure levels (off, nominal, light, moderate, heavy). Lasts until reboot.
+  pressure levels (nominal, light, moderate, heavy). Apply it or turn it off in
+  Settings → System; it is never queued. Lasts until reboot.
   Port of [`rpetrich/Powercuff`](https://github.com/rpetrich/Powercuff).
 
 ### SpringBoard Tweaks
@@ -293,6 +322,16 @@ Ported from [`kolbicz/DarkSword-Tweaks`](https://github.com/kolbicz/DarkSword-Tw
 
 - **Disable OTA Updates**: toggles the launchd OTA `disabled.plist` to block or
   unblock update prompts. Persists across reboots.
+- **Block Updates** (iOS 27, where the update services can't be turned off):
+  gives them an invalid update address and audience. Works after a restart and
+  can also stop other Apple downloads. **Allow Updates Again** undoes it.
+- **Remove Update Notice**: clears the Settings icon's update badge and any
+  "update available" follow-ups still pending for Settings. The badge comes
+  from SpringBoard's update-badge preference and the follow-ups live behind
+  CoreFollowUp, so the clear runs inside SpringBoard (which holds the needed
+  entitlement) and requires kernel access. It removes the notice, not the
+  Software Update row itself. The button is only offered while Block Updates
+  is on; the action refuses to run if the block is not fully in place.
 - **Supervision** (Settings → Supervision): Activate / Deactivate set the
   `IsSupervised` flag in the configuration profiles'
   `CloudConfigurationDetails.plist`, with "Cyanide" as the organization. No
@@ -305,28 +344,18 @@ Ported from [`kolbicz/DarkSword-Tweaks`](https://github.com/kolbicz/DarkSword-Tw
 > ⚠︎ Work in progress — these may crash SpringBoard, glitch layout, work only
 > partially, or need re-applying between builds.
 
-- **Gravity Lite**: core port of Julio Verne's classic Gravity tweak. Applies
-  UIDynamicAnimator physics to home-screen and dock icons — gravity, collisions,
-  bounce, friction, accelerometer steering, shake pulses, and an explosion
-  button. Use Restore Icon Layout if icons stay displaced after deactivating.
-- **Axon Lite**: groups Notification Center requests by app with a SpringBoard
-  overlay and dedups duplicates while the RemoteCall session is alive.
-- **Dynamic Stage Lite**: brings Stage Manager-style split-view to iPhone over
-  RemoteCall — no jailbreak required. Hosts a second app's scene alongside
-  SpringBoard using the same scene-hosting design as [`tomt000`'s Dynamic Stage](https://havoc.app/package/dynamicstage).
 - **FastLockX Lite**: keeps Face ID retry/unlock requests armed through
   SpringBoard timers so pickup-to-unlock can work after Cyanide closes.
-- **Cyanide Themer**: per-bundle icon theme engine. Walks SpringBoard's
-  SBIconView hierarchy and swaps each icon's image with a PNG matched on bundle
-  ID. Ships with iOS 6 Theme; also accepts a custom folder of `<bundleID>.png`
-  files or a binary plist. Pick a theme in Settings before running.
 - **SnowBoard Lite**: imports SnowBoard/IconBundles-style theme folders or
   archives into Cyanide's local theme library, then applies the selected theme
-  through the existing icon replacement pipeline. Ported from
+  once: nothing keeps running, and a respring undoes it. Covers the Home Screen,
+  Dock, folders and App Library. Ported from
   [`d1y/cyanide-ios`](https://github.com/d1y/cyanide-ios).
 - **LiveWP**: copies a selected MP4/MOV/M4V into Cyanide's app container and
-  plays it behind SpringBoard's home and lock screen windows while the live
-  RemoteCall session is active. Ported from
+  plays it behind SpringBoard's home and lock screen windows. The player and
+  its repair and sleep/wake handling live in SpringBoard, so the video keeps
+  running after Cyanide closes until LiveWP is turned off or SpringBoard
+  restarts. Ported from
   [`d1y/cyanide-ios`](https://github.com/d1y/cyanide-ios).
 - **Watch Pairing Override**: edits the watchOS pairing range stored on the
   iPhone so you can pair a newer Apple Watch or revive an older one. Persists
@@ -343,16 +372,23 @@ Ported from [`kolbicz/DarkSword-Tweaks`](https://github.com/kolbicz/DarkSword-Tw
   LSpoof provided the app-side spoofing, picker, bookmarks, and route-simulation
   reference.
 - **Call Recording Sound**: replaces the CallServices
-  `StartDisclosureWithTone` and `StopDisclosure` audio files with Cyanide's
-  bundled silent payloads, with separate Silence and Restore actions. Cyanide
-  backs up the first originals into its app container before replacement, but
-  this is still a persistent system-file edit under
+  `StartDisclosureWithTone.m4a`, optional `StartDisclosure.caf` and
+  `StopDisclosure.caf` audio files with silence matched to each original's
+  duration, sample rate, channels and format. The installed file is read back
+  and decoded to verify that it really is silent. Cyanide backs up the first
+  originals into its app container before replacement, and Restore only
+  replaces files that are still silent, so a newer original installed by an
+  iOS update is left alone. This is still a persistent system-file edit under
   `/var/mobile/Library/CallServices/Greetings/default`. Disclosure sounds may be
   legally required where you live; you are responsible for your use and should
   restore the originals before removing Cyanide if you want Cyanide's backups
   written back. Credits: `YangJiiii` (`@duongduong0908`) for the EnsWilde and
   Disable Call Recording BookRestore reference tools, and `@Little_34306` as
   credited by the original projects for the Disable Call Recording concept.
+  The audio-matched silence, verification, optional file and restore guard
+  follow [Regitela](https://github.com/ichitaso/Regitela) by `ichitaso`
+  (GPL-3.0), which credits AirBeep by `LinkPass888` (GPL-3.0) and
+  AirliftSilence by `YiHoooong` (MIT).
 
 ### In Development
 
@@ -394,7 +430,17 @@ iOS/iPadOS 18.7.2 and 26.1. Later builds are outside this kernel exploit window.
 
 ## Credits
 
-- [`opa334`](https://github.com/opa334): original [`darksword-kexploit`](https://github.com/opa334/darksword-kexploit), ChOma, and XPF — the kernel r/w primitive Cyanide is built on.
+- [`opa334`](https://github.com/opa334): original [`darksword-kexploit`](https://github.com/opa334/darksword-kexploit), ChOma, and XPF — the kernel r/w primitive Cyanide 1.x is built on. This version uses Terminus instead, which still relies on XPF.
+- [Terminus](https://github.com/Revealer-team/Terminus) by the Revealer team: the iOS 27 kernel read/write primitive, KASLR resolver and RemoteCall code Cyanide uses on iOS 27 (GPL-3.0). See the [Terminus credits](https://github.com/Revealer-team/Terminus#credits) for everyone involved.
+- [FilzaJailed27](https://github.com/34306/FilzaJailed27) by [Huy Nguyen](https://github.com/34306) (`@Little_34306`): the sandbox token method Cyanide's root file access on iOS 27 is based on. See the [FilzaJailed27 credits](https://github.com/34306/FilzaJailed27#credit) for the full list.
+- [hotd0g](https://github.com/lostfnm/hotd0g) by Simon Münch (`lostfnm`): file access on iOS 27 without the exploit, taken from [WQ Files](https://github.com/kolbicz/WQFiles) (GPL-3.0-or-later).
+- [Cylinder](https://github.com/rweichler/cylinder) by Reed Weichler and [Cylinder-Reborn](https://github.com/ryannair05/Cylinder-Reborn) by Ryan Nair (MIT): the effect scripts Cylinder plays, by Beta382, cylgom, gertab, JGTweaks, KnifeOfPi, Qaanol, r_idn, rweichler, supermamon and ViktorX11.
+- [Cylinder Live](https://github.com/Ping-2o/lara-f2/pull/238) by [`ossieandco`](https://github.com/ossieandco) (lara-f2, AGPL-3.0): the approach of baking the effects to keyframes and playing them inside SpringBoard with no injected code, and the SpringBoard side of Cylinder (`cylinder.m`), which is adapted from it.
+- [`ossieandco`](https://github.com/ossieandco): PlsDontCrack and its fold effects, and the iPhone Duo support in Cylinder and the Home Screen grid.
+- [Lua](https://www.lua.org) 5.5.1 by Lua.org, PUC-Rio (MIT): runs those scripts.
+- [Stasis](https://github.com/forcequitOS/Stasis) by `forcequitOS` (MIT, © 2025 Taj • forcequitOS), based on OTADisabler by `ichitaso`: the settings Block Updates uses on iOS 27.
+- [Facet](https://github.com/huami1314/Facet) by `huamidev`, which credits [Nugget](https://github.com/leminlimez/Nugget) by `leminlimez`: the setting names for Parallax and AirDrop for Everyone.
+- [SysMetricMeasurement](https://github.com/abooodix0/SysMetricMeasurement) by `abooodix0`: the research behind the Process Viewer, which reads processes without kernel access.
 - [`wh1te4ever`](https://github.com/wh1te4ever): [`kfun` / `darksword-kexploit-fun`](https://github.com/wh1te4ever/darksword-kexploit-fun) — the RemoteCall implementation that lets a sideloaded app apply tweaks inside SpringBoard. Cyanide is a fork of this project.
 - [`rooootdev`](https://github.com/rooootdev): working kexploit behavior used to stabilize this fork, and [lara](https://github.com/rooootdev/lara), whose ideas App Decrypt, SpringBoard Tools and Font Overwrite are ported from (with permission).
 - [`neonmodder123`](https://github.com/neonmodder123): Web Respring method.
@@ -408,6 +454,14 @@ iOS/iPadOS 18.7.2 and 26.1. Later builds are outside this kernel exploit window.
   BookRestore reference tools used while shaping Call Recording Sound.
 - `@Little_34306`: credited by the original call-recording projects for the
   Disable Call Recording concept.
+- [`ichitaso`](https://github.com/ichitaso): [Regitela](https://github.com/ichitaso/Regitela)
+  (GPL-3.0), for the existing-RegionInfo-key safety handling and the
+  audio-matched call-tone silence, read-back verification and restore guard
+  ported into Cyanide.
+- `LinkPass888`: AirBeep (GPL-3.0), credited by Regitela for the call-tone file
+  list and read-back check.
+- `YiHoooong`: AirliftSilence (MIT), credited by Regitela for the call-tone
+  idea.
 - [`rpetrich`](https://github.com/rpetrich): Powercuff.
 - [Julio Verne](https://github.com/julioverne): the original [Gravity](https://github.com/julioverne/Gravity) tweak that Gravity Lite is a core port of.
 - [`d1y`](https://x.com/chenhonzhou): [`cyanide-ios`](https://github.com/d1y/cyanide-ios)
@@ -448,7 +502,30 @@ xcodebuild \
 
 ## License
 
-This repository is licensed under **AGPL-3.0**. See `LICENSE`.
+Cyanide is licensed under **AGPL-3.0**. See [`LICENSE`](LICENSE).
+
+The iOS 27 support includes and adapts code from
+[Terminus](https://github.com/Revealer-team/Terminus), Copyright (C) 2026
+Terminus contributors. Those parts remain under **GPL-3.0**; section 13 of both
+licenses permits combining them. They are the
+[`Cyanide/terminus`](Cyanide/terminus) folder, plus the parts of
+`Cyanide/TaskRop` and `Cyanide/kexploit/kutils.m` marked in those files. See the
+[notice](Cyanide/terminus/NOTICE-Terminus.txt), the
+[GPL-3.0 text](Cyanide/terminus/LICENSE-Terminus-GPL-3.0.txt) and the
+[list of changes](Cyanide/terminus/PROVENANCE.txt). The app shows the same texts
+under Settings → About → Licenses.
+
+`Cyanide/utils/WQHotdog.h` and `WQHotdog.m` come from
+[WQ Files](https://github.com/kolbicz/WQFiles) and
+[hotd0g](https://github.com/lostfnm/hotd0g) and remain under
+**GPL-3.0-or-later**.
+
+PlsDontCrack is Copyright (C) 2026 George Barnes
+([`ossieandco`](https://github.com/ossieandco)), under AGPL-3.0. See the
+[notice](Cyanide/NOTICE-PlsDontCrack.txt).
+
+Cylinder's effect scripts and Lua are under the **MIT License**:
+[Cylinder](Cyanide/LICENSE-Cylinder), [Lua](Cyanide/LICENSE-Lua).
 
 The NSBar, NiceBar Lite, SnowBoard Lite, and LiveWP ports adapt AGPL-3.0 code
 from [`d1y/cyanide-ios`](https://github.com/d1y/cyanide-ios) and remain in the

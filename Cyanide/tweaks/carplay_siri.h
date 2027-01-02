@@ -13,8 +13,9 @@
 //  YES, then has it re-check once so the lock-out screen goes away. Siri
 //  itself stays off (the car's voice button does nothing).
 //
-//  The CarPlay process starts for every connection, so this has to be applied
-//  while the car is connected, each time.
+//  The CarPlay process starts with a connection, so this has to be applied while
+//  the car is connected. It is then kept running, for the next connections too,
+//  until the device restarts or iOS ends it.
 //
 
 #ifndef carplay_siri_h

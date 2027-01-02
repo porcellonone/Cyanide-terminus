@@ -85,12 +85,110 @@
 	</array>
 	<key>strings</key>
 	<dict>
+		<key>Apply Again</key>
+		<string>Áp dụng lại</string>
+		<key>Re-apply All</key>
+		<string>Áp dụng lại tất cả</string>
+		<key>Re-apply Pending</key>
+		<string>Đang chờ áp dụng lại</string>
+		<key>RE-APPLY PENDING</key>
+		<string>ĐANG CHỜ ÁP DỤNG LẠI</string>
+		<key>Active; will be applied again</key>
+		<string>Đang hoạt động; sẽ được áp dụng lại</string>
+		<key>Active</key>
+		<string>Đang hoạt động</string>
+		<key>Already active, so Confirm leaves them alone. To apply them again too, tap Re-apply All in Packages.</key>
+		<string>Đã hoạt động nên Xác nhận không thay đổi chúng. Để áp dụng lại cả những mục này, chạm Áp dụng lại tất cả trong Gói.</string>
+		<key>Crash logs and app caches</key>
+		<string>Nhật ký sự cố và bộ nhớ đệm ứng dụng</string>
+		<key>Delete crash logs</key>
+		<string>Xóa nhật ký sự cố</string>
+		<key>Inspect processes without kernel access</key>
+		<string>Xem tiến trình không cần quyền truy cập kernel</string>
 		<key>Invalid request.</key>
 		<string>Yêu cầu không hợp lệ.</string>
 		<key>Another Location Services request came first.</key>
 		<string>Một yêu cầu Dịch vụ định vị khác đã đến trước.</string>
 		<key>A newer Location Services request replaced this one.</key>
 		<string>Một yêu cầu Dịch vụ định vị mới hơn đã thay thế yêu cầu này.</string>
+		<key>Crash logs can only be read with kernel access. Tap here to run Terminus.</key>
+		<string>Chỉ có thể đọc nhật ký sự cố khi có quyền truy cập kernel. Chạm vào đây để chạy Terminus.</string>
+		<key>Connecting to SpringBoard. This can take about a minute. Keep Cyanide open.</key>
+		<string>Đang kết nối với SpringBoard. Có thể mất khoảng một phút. Hãy giữ Cyanide mở.</string>
+		<key>Reading the current value…</key>
+		<string>Đang đọc giá trị hiện tại…</string>
+		<key>Allow Updates Again</key>
+		<string>Cho phép cập nhật trở lại</string>
+		<key>Block Updates</key>
+		<string>Chặn cập nhật</string>
+		<key>Updates are allowed again. Restart the device to finish.</key>
+		<string>Đã cho phép cập nhật trở lại. Hãy khởi động lại thiết bị để hoàn tất.</string>
+		<key>Updates are blocked after a restart. An update message that is already shown can stay.</key>
+		<string>Cập nhật sẽ bị chặn sau khi khởi động lại. Thông báo cập nhật đang hiển thị có thể vẫn còn.</string>
+		<key>Updates are blocked. This works from the next restart on.</key>
+		<string>Cập nhật đã bị chặn. Có hiệu lực từ lần khởi động lại tiếp theo.</string>
+		<key>Updates are not blocked.</key>
+		<string>Cập nhật không bị chặn.</string>
+		<key>This isn't supported on the iPhone 11 family and iPhone SE (2nd generation) on iOS 27 yet. Nothing was changed.</key>
+		<string>Tính năng này chưa được hỗ trợ trên dòng iPhone 11 và iPhone SE (thế hệ 2) chạy iOS 27. Không có gì thay đổi.</string>
+		<key>The file could not be read.</key>
+		<string>Không thể đọc tệp.</string>
+		<key>Parallax</key>
+		<string>Thị sai</string>
+		<key>AirDrop for Everyone</key>
+		<string>AirDrop cho mọi người</string>
+		<key>Liquid Glass</key>
+		<string>Liquid Glass</string>
+		<key>Turn Off Parallax</key>
+		<string>Tắt thị sai</string>
+		<key>Restore Parallax</key>
+		<string>Khôi phục thị sai</string>
+		<key>Remove the 10-Minute Limit</key>
+		<string>Bỏ giới hạn 10 phút</string>
+		<key>Restore the 10-Minute Limit</key>
+		<string>Khôi phục giới hạn 10 phút</string>
+		<key>Remove Dock Highlight</key>
+		<string>Bỏ viền sáng của Dock</string>
+		<key>Remove Folder Highlights</key>
+		<string>Bỏ viền sáng của thư mục</string>
+		<key>Remove Widget Highlights</key>
+		<string>Bỏ viền sáng của tiện ích</string>
+		<key>Remove Glass Shadows</key>
+		<string>Bỏ bóng của kính</string>
+		<key>Dock Without Glass</key>
+		<string>Dock không có kính</string>
+		<key>Lock Screen Without Glass</key>
+		<string>Màn hình khóa không có kính</string>
+		<key>Apply Glass Settings</key>
+		<string>Áp dụng cài đặt kính</string>
+		<key>Restore All Glass</key>
+		<string>Khôi phục toàn bộ kính</string>
+		<key>Parallax is turned off. Respring now to apply?</key>
+		<string>Đã tắt thị sai. Respring ngay để áp dụng?</string>
+		<key>Parallax is back to normal. Respring now to apply?</key>
+		<string>Thị sai đã trở lại bình thường. Respring ngay để áp dụng?</string>
+		<key>Parallax is turned off.</key>
+		<string>Thị sai đang tắt.</string>
+		<key>Parallax is on.</key>
+		<string>Thị sai đang bật.</string>
+		<key>The 10-minute limit is removed. Now choose Everyone in the AirDrop settings.</key>
+		<string>Đã bỏ giới hạn 10 phút. Bây giờ hãy chọn Mọi người trong cài đặt AirDrop.</string>
+		<key>The 10-minute limit is back. Check who can send to you in the AirDrop settings.</key>
+		<string>Đã khôi phục giới hạn 10 phút. Hãy kiểm tra ai có thể gửi cho bạn trong cài đặt AirDrop.</string>
+		<key>The 10-minute limit is removed.</key>
+		<string>Giới hạn 10 phút đã được bỏ.</string>
+		<key>The 10-minute limit is active.</key>
+		<string>Giới hạn 10 phút đang hoạt động.</string>
+		<key>The glass settings are saved. Respring now to apply?</key>
+		<string>Đã lưu cài đặt kính. Respring ngay để áp dụng?</string>
+		<key>The glass is back to normal. Respring now to apply?</key>
+		<string>Kính đã trở lại bình thường. Respring ngay để áp dụng?</string>
+		<key>The switches now show the saved settings.</key>
+		<string>Các công tắc hiện hiển thị cài đặt đã lưu.</string>
+		<key>Root Access needs kernel access. Pull down to start a run.</key>
+		<string>Quyền root cần quyền truy cập kernel. Kéo xuống để bắt đầu.</string>
+		<key>System Cleanup</key>
+		<string>Dọn dẹp hệ thống</string>
 		<key>The Location Services request was superseded before it finished.</key>
 		<string>Yêu cầu Dịch vụ định vị đã bị thay thế trước khi hoàn tất.</string>
 		<key>The Location Services retry was superseded before it finished.</key>
@@ -109,14 +207,6 @@
 		<string>Giới hạn 3 ứng dụng</string>
 		<key>@_kolbicz</key>
 		<string>@_kolbicz</string>
-		<key>A18 bounded search</key>
-		<string>Tìm kiếm giới hạn trên A18</string>
-		<key>A18 exploit path</key>
-		<string>Phương thức khai thác A18</string>
-		<key>A18 interleaved search</key>
-		<string>Tìm kiếm xen kẽ trên A18</string>
-		<key>A18 memory shaping</key>
-		<string>Điều chỉnh bố trí bộ nhớ A18</string>
 		<key>About</key>
 		<string>Giới thiệu</string>
 		<key>Access</key>
@@ -173,8 +263,10 @@
 		<string>Áp dụng thay đổi?</string>
 		<key>Apply Installer changes right away</key>
 		<string>Áp dụng ngay thay đổi của trình cài đặt</string>
-		<key>Apply Lock Screen Duration</key>
+		<key>Apply Lock Screen Timeout</key>
 		<string>Áp dụng thời lượng màn hình khóa</string>
+		<key>Apply only this tweak now? The rest of the queue stays as it is.</key>
+		<string>Chỉ áp dụng tinh chỉnh này ngay bây giờ? Phần còn lại của hàng đợi được giữ nguyên.</string>
 		<key>Apply Now</key>
 		<string>Áp dụng ngay</string>
 		<key>Apply Pairing Override</key>
@@ -183,10 +275,6 @@
 		<string>Áp dụng kiểu ngay</string>
 		<key>Apps in use are left alone.</key>
 		<string>Bỏ qua ứng dụng đang được sử dụng.</string>
-		<key>Arrange icons by page</key>
-		<string>Sắp xếp biểu tượng theo trang</string>
-		<key>Arrange pages</key>
-		<string>Sắp xếp các trang</string>
 		<key>Auto Refresh</key>
 		<string>Tự động làm mới</string>
 		<key>Auto-add Dock app</key>
@@ -237,6 +325,86 @@
 		<string>Độ C</string>
 		<key>Center X offset</key>
 		<string>Độ lệch X ở giữa</string>
+		<key>Live tweaks running</key>
+		<string>Tweak trực tiếp đang chạy</string>
+		<key>They stop when you close Cyanide.</key>
+		<string>Chúng sẽ dừng khi bạn đóng Cyanide.</string>
+		<key>Turn Off</key>
+		<string>Tắt</string>
+		<key>Disconnecting from SpringBoard</key>
+		<string>Đang ngắt kết nối với SpringBoard</string>
+		<key>Stay in Cyanide until it's done.</key>
+		<string>Hãy ở lại Cyanide cho đến khi xong.</string>
+		<key>At the highest value icons are circles. Lower values keep more of their usual shape; icons can't be squarer than usual. Run Cyanide after changing it.</key>
+		<string>Ở mức cao nhất, biểu tượng là hình tròn. Giá trị thấp hơn giữ lại nhiều hình dạng thường hơn; biểu tượng không thể vuông hơn bình thường. Hãy chạy Cyanide sau khi thay đổi.</string>
+		<key>Roundness</key>
+		<string>Độ bo tròn</string>
+		<key>Activate Anyway</key>
+		<string>Vẫn kích hoạt</string>
+		<key>No longer part of Cyanide.</key>
+		<string>Không còn là một phần của Cyanide.</string>
+		<key>Close jinsb if it is open, then respring (or reboot) and reopen Cyanide. jinsb leaves SpringBoard exception handlers behind.</key>
+		<string>Đóng jinsb nếu đang mở, rồi respring (hoặc khởi động lại) và mở lại Cyanide. jinsb để lại trình xử lý ngoại lệ trong SpringBoard.</string>
+		<key>Respring (or reboot), then reopen Cyanide. Another tweak tool left SpringBoard exception handlers behind.</key>
+		<string>Respring (hoặc khởi động lại), rồi mở lại Cyanide. Một công cụ tweak khác đã để lại trình xử lý ngoại lệ trong SpringBoard.</string>
+		<key>Icon Layout Backup</key>
+		<string>Sao lưu bố cục biểu tượng</string>
+		<key>Bring your icons back after a respring or restart</key>
+		<string>Đưa biểu tượng về chỗ cũ sau khi respring hoặc khởi động lại</string>
+		<key>Saves where your icons are: home screen pages, folders, widgets and the Dock. After one Cyanide run it saves again each time you open an app or lock the device, even with Cyanide closed.
+
+If your icons have moved after a respring or restart, run Cyanide before you apply anything else. It asks whether to restore the saved layout or keep the current one. The layout from before a restore is kept too, so you can go back to it.
+
+Saving stops with a respring or restart and starts again with the next Cyanide run.</key>
+		<string>Lưu vị trí các biểu tượng: các trang màn hình chính, thư mục, tiện ích và Dock. Sau một lần chạy Cyanide, bố cục được lưu lại mỗi khi bạn mở ứng dụng hoặc khóa thiết bị, kể cả khi Cyanide đã đóng.
+
+Nếu biểu tượng bị xê dịch sau khi respring hoặc khởi động lại, hãy chạy Cyanide trước khi áp dụng bất cứ thứ gì khác. Cyanide sẽ hỏi nên khôi phục bố cục đã lưu hay giữ bố cục hiện tại. Bố cục trước khi khôi phục cũng được giữ lại để bạn có thể quay về.
+
+Việc lưu dừng lại khi respring hoặc khởi động lại và bắt đầu lại ở lần chạy Cyanide tiếp theo.</string>
+		<key>Restore Icon Layout?</key>
+		<string>Khôi phục bố cục biểu tượng?</string>
+		<key>Replace Saved Icon Layout?</key>
+		<string>Thay bố cục biểu tượng đã lưu?</string>
+		<key>Cyanide has a saved icon layout. Restore it if your icons have moved, or keep the current one, which then replaces it.</key>
+		<string>Cyanide có một bố cục biểu tượng đã lưu. Hãy khôi phục nếu biểu tượng bị xê dịch, hoặc giữ bố cục hiện tại; khi đó nó sẽ thay thế bản đã lưu.</string>
+		<key>Other tweaks are already active, so the saved icon layout can't be restored now. To restore it, respring first and then run Cyanide again.</key>
+		<string>Các tweak khác đang hoạt động nên hiện không thể khôi phục bố cục đã lưu. Để khôi phục, hãy respring trước rồi chạy lại Cyanide.</string>
+		<key>Restore Saved Layout</key>
+		<string>Khôi phục bố cục đã lưu</string>
+		<key>Keep Current Layout</key>
+		<string>Giữ bố cục hiện tại</string>
+		<key>Undo Last Restore</key>
+		<string>Hoàn tác lần khôi phục trước</string>
+		<key>Save Current Layout</key>
+		<string>Lưu bố cục hiện tại</string>
+		<key>More recent apps make the Dock's icons smaller when it is full. New places fill as you open apps.</key>
+		<string>Nhiều ứng dụng gần đây hơn làm biểu tượng nhỏ lại khi Dock đầy. Các chỗ mới sẽ được lấp đầy khi bạn mở ứng dụng.</string>
+		<key>Home Screen</key>
+		<string>Màn hình chính</string>
+		<key>Open folders</key>
+		<string>Thư mục đang mở</string>
+		<key>App Library</key>
+		<string>Thư viện ứng dụng</string>
+		<key>Distance from bottom</key>
+		<string>Khoảng cách từ cạnh dưới</string>
+		<key>Choose where icons are round. The small icons on closed folders and in App Library groups keep their usual shape.</key>
+		<string>Chọn nơi biểu tượng có hình tròn. Các biểu tượng nhỏ trên thư mục đóng và trong các nhóm của Thư viện ứng dụng giữ hình dạng thường.</string>
+		<key>A larger distance moves the Dock up, away from the bottom edge and its round corners.</key>
+		<string>Khoảng cách lớn hơn đưa Dock lên cao, xa cạnh dưới và các góc bo tròn của màn hình.</string>
+		<key>Recent apps</key>
+		<string>Ứng dụng gần đây</string>
+		<key>Show recent apps</key>
+		<string>Hiện ứng dụng gần đây</string>
+		<key>App Library button</key>
+		<string>Nút Thư viện ứng dụng</string>
+		<key>Always show the empty slider</key>
+		<string>Luôn hiện thanh trượt trống</string>
+		<key>Empty slider</key>
+		<string>Thanh trượt trống</string>
+		<key>Shows where you can swipe to move quickly through your pages, like the empty slider you see while editing the Home Screen. With the Search button turned on in iOS Settings, it is there anyway.</key>
+		<string>Cho biết nơi bạn có thể vuốt để di chuyển nhanh qua các trang, giống thanh trượt trống khi chỉnh sửa Màn hình chính. Nếu nút Tìm kiếm được bật trong Cài đặt iOS thì thanh này vốn đã hiển thị.</string>
+		<key>Background opacity</key>
+		<string>Độ đục của nền</string>
 		<key>Change Type</key>
 		<string>Đổi kiểu dữ liệu</string>
 		<key>Changes are locked.</key>
@@ -353,8 +521,8 @@
 		<string>ĐÃ TẮT</string>
 		<key>Discard</key>
 		<string>Hủy bỏ</string>
-		<key>Discard all pending activation / deactivation changes.</key>
-		<string>Hủy mọi thay đổi kích hoạt và hủy kích hoạt đang chờ.</string>
+		<key>Active tweaks stay on. Tweaks waiting for activation are switched off, and planned deactivations are dropped.</key>
+		<string>Các tweak đang hoạt động vẫn bật. Tweak đang chờ kích hoạt sẽ bị tắt và các lần hủy kích hoạt đã lên kế hoạch sẽ bị bỏ.</string>
 		<key>Discard Changes</key>
 		<string>Hủy thay đổi</string>
 		<key>Discard Changes?</key>
@@ -425,8 +593,6 @@
 		<string>Lọc thư mục này</string>
 		<key>Finding Apps</key>
 		<string>Đang tìm ứng dụng…</string>
-		<key>First page icons</key>
-		<string>Biểu tượng trang đầu tiên</string>
 		<key>Folder Size</key>
 		<string>Kích thước thư mục</string>
 		<key>Folders to Clean</key>
@@ -489,6 +655,14 @@
 		<string>Tùy chọn bố cục Màn hình chính bổ sung</string>
 		<key>Home rows</key>
 		<string>Số hàng Màn hình chính</string>
+		<key>Separate landscape grid</key>
+		<string>Lưới ngang riêng</string>
+		<key>Landscape columns</key>
+		<string>Số cột khi xoay ngang</string>
+		<key>Landscape rows</key>
+		<string>Số hàng khi xoay ngang</string>
+		<key>Off: landscape uses the portrait grid turned around.</key>
+		<string>Tắt: khi xoay ngang sẽ dùng lưới dọc đã xoay.</string>
 		<key>Home scale %</key>
 		<string>Tỷ lệ Màn hình chính (%)</string>
 		<key>How to write Cyanide tweaks</key>
@@ -511,6 +685,10 @@
 		<string>Nhập gói chủ đề (ZIP/DEB)…</string>
 		<key>Import Theme Folder…</key>
 		<string>Nhập thư mục chủ đề…</string>
+		<key>One-Time Changes</key>
+		<string>Thay đổi một lần</string>
+		<key>These save a change once, straight from their own page. They don't go through the queue or Apply Tweaks.</key>
+		<string>Các mục này lưu thay đổi một lần, ngay trên trang riêng. Chúng không qua hàng đợi hay bước áp dụng tinh chỉnh.</string>
 		<key>In Development</key>
 		<string>Đang phát triển</string>
 		<key>Include Dock</key>
@@ -551,6 +729,8 @@
 		<string>Khóa đã tồn tại</string>
 		<key>Language</key>
 		<string>Ngôn ngữ</string>
+		<key>Licenses</key>
+		<string>Giấy phép</string>
 		<key>Language changed</key>
 		<string>Đã đổi ngôn ngữ</string>
 		<key>Lara</key>
@@ -585,7 +765,7 @@
 		<string>Dịch vụ định vị đã bật</string>
 		<key>Location Simulator</key>
 		<string>Trình mô phỏng vị trí</string>
-		<key>Lock Screen Duration</key>
+		<key>Lock Screen Timeout</key>
 		<string>Thời lượng màn hình khóa</string>
 		<key>Log</key>
 		<string>Nhật ký</string>
@@ -625,6 +805,8 @@
 		<string>Không tìm thấy vùng chứa tương ứng với ứng dụng này.</string>
 		<key>Not a regular file.</key>
 		<string>Đây không phải tệp thông thường.</string>
+		<key>Not yet available</key>
+		<string>Chưa khả dụng</string>
 		<key>Not Now</key>
 		<string>Để sau</string>
 		<key>Not Saved</key>
@@ -651,14 +833,10 @@
 		<string>Bản gốc</string>
 		<key>OTA Updates</key>
 		<string>Cập nhật OTA</string>
-		<key>Other page icons</key>
-		<string>Biểu tượng các trang khác</string>
 		<key>Overwrite</key>
 		<string>Ghi đè</string>
 		<key>Packages</key>
 		<string>Gói</string>
-		<key>Page icon counts</key>
-		<string>Số biểu tượng mỗi trang</string>
 		<key>Passcode Style</key>
 		<string>Kiểu mật mã</string>
 		<key>Performance HUD</key>
@@ -769,6 +947,12 @@
 		<string>Hoàn tác</string>
 		<key>Review Folders</key>
 		<string>Kiểm tra thư mục</string>
+		<key>Close Cyanide?</key>
+		<string>Đóng Cyanide?</string>
+		<key>Close Cyanide</key>
+		<string>Đóng Cyanide</string>
+		<key>To apply more tweaks, close Cyanide and open it again. No restart is needed. Tweaks you turned on in this run stay queued; add anything else to the queue again.</key>
+		<string>Để áp dụng thêm tweak, hãy đóng Cyanide rồi mở lại. Không cần khởi động lại. Các tweak bạn đã bật trong lần chạy này vẫn nằm trong hàng đợi; hãy thêm lại những mục khác.</string>
 		<key>Run Again</key>
 		<string>Chạy lại</string>
 		<key>Run Exploit</key>
@@ -911,8 +1095,6 @@
 		<string>Chế độ giám sát</string>
 		<key>Switch to Fastest</key>
 		<string>Chuyển sang Nhanh nhất</string>
-		<key>Switch to pe_v3</key>
-		<string>Chuyển sang pe_v3</string>
 		<key>Switcher style</key>
 		<string>Kiểu trình chuyển đổi ứng dụng</string>
 		<key>System</key>
@@ -947,8 +1129,6 @@
 		<string>Độ lệch Y phía trên</string>
 		<key>Traffic History</key>
 		<string>Lịch sử lưu lượng mạng</string>
-		<key>Try the pe_v3 exploit path?</key>
-		<string>Thử phương thức khai thác pe_v3?</string>
 		<key>Turn system services off and on</key>
 		<string>Bật/tắt dịch vụ hệ thống</string>
 		<key>Turning Off Location Services</key>
@@ -983,6 +1163,8 @@
 		<string>Lật ngược</string>
 		<key>Use Original</key>
 		<string>Dùng bản gốc</string>
+		<key>Use the tweak packages for now</key>
+		<string>Tạm thời hãy dùng các gói tweak</string>
 		<key>Use watchOS Range 99/23/10/6</key>
 		<string>Dùng phạm vi watchOS 99/23/10/6</string>
 		<key>Verbose logging</key>

@@ -85,12 +85,110 @@
 	</array>
 	<key>strings</key>
 	<dict>
+		<key>Apply Again</key>
+		<string>Применить снова</string>
+		<key>Re-apply All</key>
+		<string>Применить все снова</string>
+		<key>Re-apply Pending</key>
+		<string>Ожидает повторного применения</string>
+		<key>RE-APPLY PENDING</key>
+		<string>ОЖИДАЕТ ПОВТОРНОГО ПРИМЕНЕНИЯ</string>
+		<key>Active; will be applied again</key>
+		<string>Активен; будет применён снова</string>
+		<key>Active</key>
+		<string>Активен</string>
+		<key>Already active, so Confirm leaves them alone. To apply them again too, tap Re-apply All in Packages.</key>
+		<string>Уже активны, подтверждение их не затронет. Чтобы применить и их, нажмите «Применить все снова» в разделе «Пакеты».</string>
+		<key>Crash logs and app caches</key>
+		<string>Журналы сбоев и кэш приложений</string>
+		<key>Delete crash logs</key>
+		<string>Удалить журналы сбоев</string>
+		<key>Inspect processes without kernel access</key>
+		<string>Просмотр процессов без доступа к ядру</string>
 		<key>Invalid request.</key>
 		<string>Недопустимый запрос.</string>
 		<key>Another Location Services request came first.</key>
 		<string>Другой запрос к службам геолокации пришёл раньше.</string>
 		<key>A newer Location Services request replaced this one.</key>
 		<string>Этот запрос заменён более новым запросом к службам геолокации.</string>
+		<key>Crash logs can only be read with kernel access. Tap here to run Terminus.</key>
+		<string>Журналы сбоев можно прочитать только при доступе к ядру. Нажмите здесь, чтобы запустить Terminus.</string>
+		<key>Connecting to SpringBoard. This can take about a minute. Keep Cyanide open.</key>
+		<string>Подключение к SpringBoard. Это может занять около минуты. Не закрывайте Cyanide.</string>
+		<key>Reading the current value…</key>
+		<string>Чтение текущего значения…</string>
+		<key>Allow Updates Again</key>
+		<string>Снова разрешить обновления</string>
+		<key>Block Updates</key>
+		<string>Блокировать обновления</string>
+		<key>Updates are allowed again. Restart the device to finish.</key>
+		<string>Обновления снова разрешены. Перезагрузите устройство, чтобы завершить.</string>
+		<key>Updates are blocked after a restart. An update message that is already shown can stay.</key>
+		<string>Обновления будут заблокированы после перезагрузки. Уже показанное сообщение об обновлении может остаться.</string>
+		<key>Updates are blocked. This works from the next restart on.</key>
+		<string>Обновления заблокированы. Это действует со следующей перезагрузки.</string>
+		<key>Updates are not blocked.</key>
+		<string>Обновления не заблокированы.</string>
+		<key>This isn't supported on the iPhone 11 family and iPhone SE (2nd generation) on iOS 27 yet. Nothing was changed.</key>
+		<string>Это пока не поддерживается на семействе iPhone 11 и iPhone SE (2-го поколения) с iOS 27. Ничего не изменено.</string>
+		<key>The file could not be read.</key>
+		<string>Не удалось прочитать файл.</string>
+		<key>Parallax</key>
+		<string>Параллакс</string>
+		<key>AirDrop for Everyone</key>
+		<string>AirDrop для всех</string>
+		<key>Liquid Glass</key>
+		<string>Liquid Glass</string>
+		<key>Turn Off Parallax</key>
+		<string>Выключить параллакс</string>
+		<key>Restore Parallax</key>
+		<string>Вернуть параллакс</string>
+		<key>Remove the 10-Minute Limit</key>
+		<string>Снять ограничение в 10 минут</string>
+		<key>Restore the 10-Minute Limit</key>
+		<string>Вернуть ограничение в 10 минут</string>
+		<key>Remove Dock Highlight</key>
+		<string>Убрать блик с Dock</string>
+		<key>Remove Folder Highlights</key>
+		<string>Убрать блики с папок</string>
+		<key>Remove Widget Highlights</key>
+		<string>Убрать блики с виджетов</string>
+		<key>Remove Glass Shadows</key>
+		<string>Убрать тени стекла</string>
+		<key>Dock Without Glass</key>
+		<string>Dock без стекла</string>
+		<key>Lock Screen Without Glass</key>
+		<string>Экран блокировки без стекла</string>
+		<key>Apply Glass Settings</key>
+		<string>Применить настройки стекла</string>
+		<key>Restore All Glass</key>
+		<string>Вернуть всё стекло</string>
+		<key>Parallax is turned off. Respring now to apply?</key>
+		<string>Параллакс выключен. Выполнить респринг сейчас, чтобы применить?</string>
+		<key>Parallax is back to normal. Respring now to apply?</key>
+		<string>Параллакс снова работает как обычно. Выполнить респринг сейчас, чтобы применить?</string>
+		<key>Parallax is turned off.</key>
+		<string>Параллакс выключен.</string>
+		<key>Parallax is on.</key>
+		<string>Параллакс включён.</string>
+		<key>The 10-minute limit is removed. Now choose Everyone in the AirDrop settings.</key>
+		<string>Ограничение в 10 минут снято. Теперь выберите «Для всех» в настройках AirDrop.</string>
+		<key>The 10-minute limit is back. Check who can send to you in the AirDrop settings.</key>
+		<string>Ограничение в 10 минут возвращено. Проверьте в настройках AirDrop, кто может отправлять вам файлы.</string>
+		<key>The 10-minute limit is removed.</key>
+		<string>Ограничение в 10 минут снято.</string>
+		<key>The 10-minute limit is active.</key>
+		<string>Ограничение в 10 минут действует.</string>
+		<key>The glass settings are saved. Respring now to apply?</key>
+		<string>Настройки стекла сохранены. Выполнить респринг сейчас, чтобы применить?</string>
+		<key>The glass is back to normal. Respring now to apply?</key>
+		<string>Стекло снова обычное. Выполнить респринг сейчас, чтобы применить?</string>
+		<key>The switches now show the saved settings.</key>
+		<string>Переключатели теперь показывают сохранённые настройки.</string>
+		<key>Root Access needs kernel access. Pull down to start a run.</key>
+		<string>Для root-доступа нужен доступ к ядру. Потяните вниз, чтобы начать.</string>
+		<key>System Cleanup</key>
+		<string>Очистка системы</string>
 		<key>The Location Services request was superseded before it finished.</key>
 		<string>Запрос к службам геолокации был заменён до завершения.</string>
 		<key>The Location Services retry was superseded before it finished.</key>
@@ -109,14 +207,6 @@
 		<string>Ограничение в 3 приложения</string>
 		<key>@_kolbicz</key>
 		<string>@_kolbicz</string>
-		<key>A18 bounded search</key>
-		<string>Поиск A18 с ограничением</string>
-		<key>A18 exploit path</key>
-		<string>Метод эксплуатации A18</string>
-		<key>A18 interleaved search</key>
-		<string>Поиск A18 с чередованием</string>
-		<key>A18 memory shaping</key>
-		<string>Настройка размещения памяти A18</string>
 		<key>About</key>
 		<string>О программе</string>
 		<key>Access</key>
@@ -173,8 +263,10 @@
 		<string>Применить изменения?</string>
 		<key>Apply Installer changes right away</key>
 		<string>Сразу применять изменения установщика</string>
-		<key>Apply Lock Screen Duration</key>
+		<key>Apply Lock Screen Timeout</key>
 		<string>Применить время отображения экрана блокировки</string>
+		<key>Apply only this tweak now? The rest of the queue stays as it is.</key>
+		<string>Применить сейчас только этот твик? Остальная очередь останется без изменений.</string>
 		<key>Apply Now</key>
 		<string>Применить сейчас</string>
 		<key>Apply Pairing Override</key>
@@ -183,10 +275,6 @@
 		<string>Применить стиль сейчас</string>
 		<key>Apps in use are left alone.</key>
 		<string>Используемые приложения пропускаются.</string>
-		<key>Arrange icons by page</key>
-		<string>Разместить значки по страницам</string>
-		<key>Arrange pages</key>
-		<string>Упорядочить страницы</string>
 		<key>Auto Refresh</key>
 		<string>Автообновление</string>
 		<key>Auto-add Dock app</key>
@@ -237,6 +325,86 @@
 		<string>Цельсий</string>
 		<key>Center X offset</key>
 		<string>Смещение центра по X</string>
+		<key>Live tweaks running</key>
+		<string>Работающие live-твики</string>
+		<key>They stop when you close Cyanide.</key>
+		<string>Они остановятся, когда вы закроете Cyanide.</string>
+		<key>Turn Off</key>
+		<string>Выключить</string>
+		<key>Disconnecting from SpringBoard</key>
+		<string>Отключение от SpringBoard</string>
+		<key>Stay in Cyanide until it's done.</key>
+		<string>Не выходите из Cyanide, пока не завершится.</string>
+		<key>At the highest value icons are circles. Lower values keep more of their usual shape; icons can't be squarer than usual. Run Cyanide after changing it.</key>
+		<string>При наибольшем значении значки круглые. Меньшие значения сохраняют больше обычной формы; сделать значки квадратнее обычного нельзя. После изменения запустите Cyanide.</string>
+		<key>Roundness</key>
+		<string>Скругление</string>
+		<key>Activate Anyway</key>
+		<string>Всё равно включить</string>
+		<key>No longer part of Cyanide.</key>
+		<string>Больше не входит в Cyanide.</string>
+		<key>Close jinsb if it is open, then respring (or reboot) and reopen Cyanide. jinsb leaves SpringBoard exception handlers behind.</key>
+		<string>Закройте jinsb, если он открыт, выполните respring (или перезагрузку) и снова откройте Cyanide. jinsb оставляет в SpringBoard обработчики исключений.</string>
+		<key>Respring (or reboot), then reopen Cyanide. Another tweak tool left SpringBoard exception handlers behind.</key>
+		<string>Выполните respring (или перезагрузку) и снова откройте Cyanide. Другой инструмент оставил в SpringBoard обработчики исключений.</string>
+		<key>Icon Layout Backup</key>
+		<string>Резервная копия расположения значков</string>
+		<key>Bring your icons back after a respring or restart</key>
+		<string>Верните значки на место после respring или перезагрузки</string>
+		<key>Saves where your icons are: home screen pages, folders, widgets and the Dock. After one Cyanide run it saves again each time you open an app or lock the device, even with Cyanide closed.
+
+If your icons have moved after a respring or restart, run Cyanide before you apply anything else. It asks whether to restore the saved layout or keep the current one. The layout from before a restore is kept too, so you can go back to it.
+
+Saving stops with a respring or restart and starts again with the next Cyanide run.</key>
+		<string>Сохраняет расположение значков: страницы экрана «Домой», папки, виджеты и Dock. После одного запуска Cyanide сохранение повторяется при каждом открытии приложения или блокировке устройства, даже если Cyanide закрыт.
+
+Если после respring или перезагрузки значки сместились, запустите Cyanide, прежде чем применять что-либо ещё. Он спросит, восстановить сохранённое расположение или оставить текущее. Расположение до восстановления тоже сохраняется, и к нему можно вернуться.
+
+Сохранение прекращается после respring или перезагрузки и возобновляется при следующем запуске Cyanide.</string>
+		<key>Restore Icon Layout?</key>
+		<string>Восстановить расположение значков?</string>
+		<key>Replace Saved Icon Layout?</key>
+		<string>Заменить сохранённое расположение?</string>
+		<key>Cyanide has a saved icon layout. Restore it if your icons have moved, or keep the current one, which then replaces it.</key>
+		<string>В Cyanide есть сохранённое расположение значков. Восстановите его, если значки сместились, или оставьте текущее — тогда оно заменит сохранённое.</string>
+		<key>Other tweaks are already active, so the saved icon layout can't be restored now. To restore it, respring first and then run Cyanide again.</key>
+		<string>Другие твики уже активны, поэтому сейчас восстановить сохранённое расположение нельзя. Чтобы восстановить его, сначала выполните respring, а затем снова запустите Cyanide.</string>
+		<key>Restore Saved Layout</key>
+		<string>Восстановить сохранённое</string>
+		<key>Keep Current Layout</key>
+		<string>Оставить текущее</string>
+		<key>Undo Last Restore</key>
+		<string>Отменить последнее восстановление</string>
+		<key>Save Current Layout</key>
+		<string>Сохранить текущее</string>
+		<key>More recent apps make the Dock's icons smaller when it is full. New places fill as you open apps.</key>
+		<string>Чем больше недавних приложений, тем меньше значки, когда Dock заполнен. Новые места заполняются по мере открытия приложений.</string>
+		<key>Home Screen</key>
+		<string>Экран «Домой»</string>
+		<key>Open folders</key>
+		<string>Открытые папки</string>
+		<key>App Library</key>
+		<string>Библиотека приложений</string>
+		<key>Distance from bottom</key>
+		<string>Расстояние от низа</string>
+		<key>Choose where icons are round. The small icons on closed folders and in App Library groups keep their usual shape.</key>
+		<string>Выберите, где значки будут круглыми. Маленькие значки на закрытых папках и в группах библиотеки приложений сохраняют обычную форму.</string>
+		<key>A larger distance moves the Dock up, away from the bottom edge and its round corners.</key>
+		<string>Чем больше расстояние, тем выше Dock и тем дальше он от нижнего края и его скруглённых углов.</string>
+		<key>Recent apps</key>
+		<string>Недавние приложения</string>
+		<key>Show recent apps</key>
+		<string>Показывать недавние приложения</string>
+		<key>App Library button</key>
+		<string>Кнопка библиотеки приложений</string>
+		<key>Always show the empty slider</key>
+		<string>Всегда показывать пустой ползунок</string>
+		<key>Empty slider</key>
+		<string>Пустой ползунок</string>
+		<key>Shows where you can swipe to move quickly through your pages, like the empty slider you see while editing the Home Screen. With the Search button turned on in iOS Settings, it is there anyway.</key>
+		<string>Показывает, где провести пальцем, чтобы быстро листать страницы, — как пустой ползунок при редактировании экрана «Домой». Если в Настройках iOS включена кнопка «Поиск», он виден и так.</string>
+		<key>Background opacity</key>
+		<string>Непрозрачность фона</string>
 		<key>Change Type</key>
 		<string>Изменить тип</string>
 		<key>Changes are locked.</key>
@@ -353,8 +521,8 @@
 		<string>ОТКЛЮЧЕНО</string>
 		<key>Discard</key>
 		<string>Отменить</string>
-		<key>Discard all pending activation / deactivation changes.</key>
-		<string>Отменить все ожидающие активации и деактивации.</string>
+		<key>Active tweaks stay on. Tweaks waiting for activation are switched off, and planned deactivations are dropped.</key>
+		<string>Активные твики останутся включёнными. Ожидающие активации будут выключены, а запланированные деактивации отменены.</string>
 		<key>Discard Changes</key>
 		<string>Отменить изменения</string>
 		<key>Discard Changes?</key>
@@ -425,8 +593,6 @@
 		<string>Фильтр содержимого папки</string>
 		<key>Finding Apps</key>
 		<string>Поиск приложений…</string>
-		<key>First page icons</key>
-		<string>Значки первой страницы</string>
 		<key>Folder Size</key>
 		<string>Размер папки</string>
 		<key>Folders to Clean</key>
@@ -489,6 +655,14 @@
 		<string>Дополнительные настройки экрана «Домой»</string>
 		<key>Home rows</key>
 		<string>Строки экрана «Домой»</string>
+		<key>Separate landscape grid</key>
+		<string>Отдельная сетка для альбомной ориентации</string>
+		<key>Landscape columns</key>
+		<string>Столбцы в альбомной ориентации</string>
+		<key>Landscape rows</key>
+		<string>Строки в альбомной ориентации</string>
+		<key>Off: landscape uses the portrait grid turned around.</key>
+		<string>Выкл.: в альбомной ориентации используется повёрнутая книжная сетка.</string>
 		<key>Home scale %</key>
 		<string>Масштаб экрана «Домой» (%)</string>
 		<key>How to write Cyanide tweaks</key>
@@ -511,6 +685,10 @@
 		<string>Импортировать архив темы (ZIP/DEB)…</string>
 		<key>Import Theme Folder…</key>
 		<string>Импортировать папку темы…</string>
+		<key>One-Time Changes</key>
+		<string>Разовые изменения</string>
+		<key>These save a change once, straight from their own page. They don't go through the queue or Apply Tweaks.</key>
+		<string>Сохраняют изменение один раз прямо на своей странице. Не используют очередь и применение твиков.</string>
 		<key>In Development</key>
 		<string>В разработке</string>
 		<key>Include Dock</key>
@@ -551,6 +729,8 @@
 		<string>Ключ уже существует</string>
 		<key>Language</key>
 		<string>Язык</string>
+		<key>Licenses</key>
+		<string>Лицензии</string>
 		<key>Language changed</key>
 		<string>Язык изменён</string>
 		<key>Lara</key>
@@ -585,7 +765,7 @@
 		<string>Службы геолокации включены</string>
 		<key>Location Simulator</key>
 		<string>Симулятор геолокации</string>
-		<key>Lock Screen Duration</key>
+		<key>Lock Screen Timeout</key>
 		<string>Время отображения экрана блокировки</string>
 		<key>Log</key>
 		<string>Журнал</string>
@@ -625,6 +805,8 @@
 		<string>Для этого приложения не найден соответствующий контейнер.</string>
 		<key>Not a regular file.</key>
 		<string>Это не обычный файл.</string>
+		<key>Not yet available</key>
+		<string>Пока недоступно</string>
 		<key>Not Now</key>
 		<string>Не сейчас</string>
 		<key>Not Saved</key>
@@ -651,14 +833,10 @@
 		<string>Оригиналы</string>
 		<key>OTA Updates</key>
 		<string>Обновления OTA</string>
-		<key>Other page icons</key>
-		<string>Значки других страниц</string>
 		<key>Overwrite</key>
 		<string>Перезаписать</string>
 		<key>Packages</key>
 		<string>Пакеты</string>
-		<key>Page icon counts</key>
-		<string>Число значков на страницах</string>
 		<key>Passcode Style</key>
 		<string>Стиль код-пароля</string>
 		<key>Performance HUD</key>
@@ -769,6 +947,12 @@
 		<string>Вернуть</string>
 		<key>Review Folders</key>
 		<string>Проверить папки</string>
+		<key>Close Cyanide?</key>
+		<string>Закрыть Cyanide?</string>
+		<key>Close Cyanide</key>
+		<string>Закрыть Cyanide</string>
+		<key>To apply more tweaks, close Cyanide and open it again. No restart is needed. Tweaks you turned on in this run stay queued; add anything else to the queue again.</key>
+		<string>Чтобы применить другие твики, закройте Cyanide и откройте снова. Перезагрузка не нужна. Твики, включённые в этом запуске, останутся в очереди; остальное добавьте снова.</string>
 		<key>Run Again</key>
 		<string>Запустить снова</string>
 		<key>Run Exploit</key>
@@ -911,8 +1095,6 @@
 		<string>Режим надзора</string>
 		<key>Switch to Fastest</key>
 		<string>Переключиться на максимальную скорость</string>
-		<key>Switch to pe_v3</key>
-		<string>Переключиться на pe_v3</string>
 		<key>Switcher style</key>
 		<string>Стиль переключателя приложений</string>
 		<key>System</key>
@@ -947,8 +1129,6 @@
 		<string>Верхнее смещение по Y</string>
 		<key>Traffic History</key>
 		<string>История сетевого трафика</string>
-		<key>Try the pe_v3 exploit path?</key>
-		<string>Попробовать метод эксплуатации pe_v3?</string>
 		<key>Turn system services off and on</key>
 		<string>Включение и отключение системных служб</string>
 		<key>Turning Off Location Services</key>
@@ -983,6 +1163,8 @@
 		<string>Вверх ногами</string>
 		<key>Use Original</key>
 		<string>Использовать оригинал</string>
+		<key>Use the tweak packages for now</key>
+		<string>Пока используйте пакеты твиков</string>
 		<key>Use watchOS Range 99/23/10/6</key>
 		<string>Использовать диапазон watchOS 99/23/10/6</string>
 		<key>Verbose logging</key>

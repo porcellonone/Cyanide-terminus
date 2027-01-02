@@ -43,7 +43,8 @@ static pthread_mutex_t gSettleLock = PTHREAD_MUTEX_INITIALIZER;
 // Rough accounting so the cost is visible in the log instead of guessed at.
 static uint64_t gRemoteMsgCount = 0;
 static uint64_t gSettleCount = 0;
-static uint64_t gSettleSleptUS = 0;
+static uint64_t gSettleSleptUS = 0;       // never reset: stage timing takes differences of it
+static uint64_t gSettleSleptResetUS = 0;  // its value at the last r_perf_reset()
 // Every RemoteCall made through this file (r_msg, r_msg_main's internals,
 // malloc/free, ...), not just the settled messages counted above.
 static uint64_t gRoundTripCount = 0;
@@ -161,7 +162,7 @@ static void r_settle(void)
         if ((gRemoteMsgCount % 250) == 0) {
             report = true;
             settles = gSettleCount;
-            slept = gSettleSleptUS;
+            slept = gSettleSleptUS - gSettleSleptResetUS;
         }
     }
     pthread_mutex_unlock(&gSettleLock);
@@ -200,10 +201,8 @@ static bool r_selector_is_pure_query(const char *selName)
         "isKindOfClass:",
         "respondsToSelector:",
         "isDock",
-        // Property getters on SBIconListView / SBIconListModel. These are the
-        // hottest selectors in the SBC arrange path -- every page_model_at() is
-        // a "model" and every icon count is an "icons" -- and neither mutates
-        // anything, so settling after them was pure loss.
+        // Property getters on SBIconListView / SBIconListModel. None of
+        // them mutates anything, so settling after them was pure loss.
         "model",
         "icons",
         "iconListViewCount",
@@ -234,7 +233,8 @@ static void r_settle_for(const char *selName)
 void r_perf_report(const char *label)
 {
     pthread_mutex_lock(&gSettleLock);
-    uint64_t msgs = gRemoteMsgCount, settles = gSettleCount, slept = gSettleSleptUS;
+    uint64_t msgs = gRemoteMsgCount, settles = gSettleCount;
+    uint64_t slept = gSettleSleptUS - gSettleSleptResetUS;
     pthread_mutex_unlock(&gSettleLock);
     printf("[R_OBJC] %s: %llu remote messages, %llu settles, %llu ms slept\n",
            label ?: "totals", msgs, settles, slept / 1000);
@@ -291,7 +291,7 @@ void r_perf_reset(void)
     pthread_mutex_lock(&gSettleLock);
     gRemoteMsgCount = 0;
     gSettleCount = 0;
-    gSettleSleptUS = 0;
+    gSettleSleptResetUS = gSettleSleptUS;
     pthread_mutex_unlock(&gSettleLock);
 }
 
@@ -341,6 +341,31 @@ uint64_t r_dlsym_call(int timeout, const char *fnName,
                       uint64_t a4, uint64_t a5, uint64_t a6, uint64_t a7)
 {
     return r_call_stable(timeout, fnName, a0, a1, a2, a3, a4, a5, a6, a7);
+}
+
+uint64_t r_symbol(const char *name, const char *bundleID, bool data)
+{
+    uint64_t string = r_alloc_str(name);
+    if (!string) return 0;
+    // RTLD_DEFAULT is (void *)-2.
+    uint64_t address = r_call_stable(R_TIMEOUT, "dlsym", (uint64_t)-2, string, 0, 0, 0, 0, 0, 0);
+    const bool asked = r_last_call_ok();
+    r_free(string);
+    if (asked || !bundleID) return address;
+
+    // LiveContainer puts its own dlsym in place of the system's, so Cyanide
+    // doesn't know the address to call. CoreFoundation can look it up as well.
+    uint64_t wanted = r_nsstr_retained(name), identifier = r_nsstr_retained(bundleID);
+    if (r_is_objc_ptr(wanted) && r_is_objc_ptr(identifier)) {
+        uint64_t bundle = r_call_stable(R_TIMEOUT, "CFBundleGetBundleWithIdentifier", identifier, 0, 0, 0, 0, 0, 0, 0);
+        address = bundle ? r_call_stable(R_TIMEOUT, data ? "CFBundleGetDataPointerForName" : "CFBundleGetFunctionPointerForName",
+                                         bundle, wanted, 0, 0, 0, 0, 0, 0) : 0;
+        if (!r_last_call_ok()) address = 0;
+        printf("[R_OBJC] %s: dlsym unavailable, %s in %s\n", name, address ? "found" : "not found", bundleID);
+    }
+    if (r_is_objc_ptr(wanted)) r_release(wanted);
+    if (r_is_objc_ptr(identifier)) r_release(identifier);
+    return address;
 }
 
 uint64_t r_alloc_str(const char *s)
@@ -1253,6 +1278,24 @@ uint64_t r_ivar_value(uint64_t obj, const char *ivarName)
     uint64_t offset = r_call_stable(R_TIMEOUT, "ivar_getOffset",
                                     ivar, 0, 0, 0, 0, 0, 0, 0);
     return remote_read64(obj + offset);
+}
+
+uint64_t r_main_window_scene(void)
+{
+    uint64_t workspaceCls = r_class("SBMainWorkspace");
+    uint64_t workspace = r_is_objc_ptr(workspaceCls) ? r_msg2_main(workspaceCls, "sharedInstance", 0, 0, 0, 0) : 0;
+    if (r_is_objc_ptr(workspace) && r_responds_main(workspace, "mainWindowScene")) {
+        uint64_t scene = r_msg2_main(workspace, "mainWindowScene", 0, 0, 0, 0);
+        if (r_is_objc_ptr(scene)) return scene;
+    }
+    // iOS 27 dropped -[SBMainWorkspace mainWindowScene].
+    uint64_t appCls = r_class("UIApplication");
+    uint64_t app = r_is_objc_ptr(appCls) ? r_msg2_main(appCls, "sharedApplication", 0, 0, 0, 0) : 0;
+    uint64_t manager = r_is_objc_ptr(app) && r_responds_main(app, "windowSceneManager")
+        ? r_msg2_main(app, "windowSceneManager", 0, 0, 0, 0) : 0;
+    uint64_t scene = r_is_objc_ptr(manager) && r_responds_main(manager, "embeddedDisplayWindowScene")
+        ? r_msg2_main(manager, "embeddedDisplayWindowScene", 0, 0, 0, 0) : 0;
+    return r_is_objc_ptr(scene) ? scene : 0;
 }
 
 uint64_t r_msg2_main_retained(uint64_t obj, const char *selName)

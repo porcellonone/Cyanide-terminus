@@ -88,6 +88,14 @@ BOOL RCDuoWorkerIOTROTrigger(RCDuoWorkerIO *io, NSError **error);
 /// parked, drain the worker carrier, and retire the autonomous script.
 BOOL RCDuoWorkerIOTRORestore(RCDuoWorkerIO *io, NSError **error);
 void RCDuoWorkerIOClose(RCDuoWorkerIO *io);
+/// Close the underlying socket without any protocol exchange and reset the
+/// client state. Safe when the worker is quarantined or a script is pending;
+/// always unblocks a server thread waiting on this client socket.
+void RCDuoWorkerIOAbort(RCDuoWorkerIO *io);
+/// Lifecycle log sink (server ready/exit, accept, auth, connection close, and
+/// client connect progress/failure). Per-op kernel traffic is not forwarded.
+typedef void (*RCDuoWorkerLogSink)(const char *line);
+void RCDuoWorkerIOSetLogSink(RCDuoWorkerLogSink sink);
 
 /// Foreground service for the exact iPhone19,4 / 24A94425 build.
 /// Enables a process-local random token for the in-app worker topology. Call
@@ -95,3 +103,6 @@ void RCDuoWorkerIOClose(RCDuoWorkerIO *io);
 /// the explicit --rc-token argument.
 void RCDuoWorkerIOPrepareLocalToken(void);
 void RCDuoWorkerIOServer(void);
+/// YES once the in-process worker has exited (for example, the listener could
+/// not be created). A worker that is still starting up has not exited.
+BOOL RCDuoWorkerIOServerExited(void);

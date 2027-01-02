@@ -1,0 +1,4 @@
+PlsDontCrack: fold animations for iPhone Duo
+
+Copyright (C) 2026 George Barnes (ossieandco), https://github.com/ossieandco
+Part of Cyanide, licensed under AGPL-3.0. See LICENSE.

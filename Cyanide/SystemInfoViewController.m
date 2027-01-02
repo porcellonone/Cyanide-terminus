@@ -5,7 +5,11 @@
 
 #import "SystemInfoViewController.h"
 #import "SettingsViewController.h"
+#import "utils/file_access.h"
+#import "kexploit/terminus_backend.h"
 #import "installer/MainTabBarController.h"
+#import "installer/CYNotice.h"
+#import "Localization/CyanideLanguage.h"
 #import <fts.h>
 #import <sys/mount.h>
 #import <sys/stat.h>
@@ -24,6 +28,7 @@ static void si_suppress_popup_bar(UIViewController *vc, BOOL suppressed)
 
 typedef NS_ENUM(NSInteger, SISection) {
     SISectionDevice,
+    SISectionTerminus,
     SISectionKernel,
     SISectionBattery,
     SISectionStorage,
@@ -195,13 +200,18 @@ static NSArray<SIApp *> *si_scan_apps(void)
 @interface SystemInfoViewController ()
 @property (nonatomic, copy) NSArray<NSArray<NSString *> *> *deviceRows;     // @[title, value]
 @property (nonatomic, copy) NSArray<NSArray<NSString *> *> *kernelRows;
+@property (nonatomic, copy) NSArray<NSArray<NSString *> *> *terminusRows;
+@property (nonatomic) BOOL terminusSwitchShown;   // manifest profile outside the allowlist
 @property (nonatomic, copy) NSArray<NSArray<NSString *> *> *batteryRows;
 @property (nonatomic, copy) NSString *batteryStatus;
+@property (nonatomic) BOOL batteryFailed;   // batteryStatus says why there are no values
 @property (nonatomic, copy) NSArray<NSArray<NSString *> *> *storageRows;
 @property (nonatomic, copy) NSArray<SIApp *> *apps;
 @property (nonatomic, copy) NSString *appsStatus;
 @property (nonatomic) BOOL readingBattery;
 @property (nonatomic) BOOL scanningApps;
+@property (nonatomic) BOOL checkedBatteryAccess;
+@property (nonatomic) BOOL batteryTapped;   // iOS 27: ask for a run only after a tap
 @property (nonatomic) NSInteger appSort;   // SIAppSort
 @end
 
@@ -214,6 +224,17 @@ static NSString * const kSIAppSortKey = @"SystemInfoAppSort";
 {
     [super viewWillAppear:animated];
     si_suppress_popup_bar(self, YES);
+}
+
+// iOS 27: try the battery once on opening without kernel access, and never ask
+// for a run here: only the battery needs one, so that waits for a tap. With
+// access, reading can open a SpringBoard session, so that waits for a tap too.
+- (void)viewDidAppear:(BOOL)animated
+{
+    [super viewDidAppear:animated];
+    if (!file_access_applies() || self.checkedBatteryAccess) return;
+    self.checkedBatteryAccess = YES;
+    if (!settings_kernel_access_available()) [self readBatteryAllowingFullExploit:NO];
 }
 
 - (void)viewWillDisappear:(BOOL)animated
@@ -231,21 +252,22 @@ static NSString * const kSIAppSortKey = @"SystemInfoAppSort";
 {
     [super viewDidLoad];
     self.title = @"System Info";
-    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeAlways;
     self.refreshControl = [UIRefreshControl new];
     [self.refreshControl addTarget:self action:@selector(pullToRefresh) forControlEvents:UIControlEventValueChanged];
     self.appsStatus = @"Tap to calculate";
     self.appSort = [NSUserDefaults.standardUserDefaults integerForKey:kSIAppSortKey];
     [self updateSortMenu];
     [self refreshLocal];
-    [self readBatteryAllowingFullExploit:NO];
+    // iOS 27: see viewDidAppear.
+    if (file_access_applies()) self.batteryStatus = @"Tap to read. This may need a run first.";
+    else [self readBatteryAllowingFullExploit:NO];
 }
 
 - (void)pullToRefresh
 {
     [self.refreshControl endRefreshing];
     [self refreshLocal];
-    [self readBatteryAllowingFullExploit:NO];
+    if (!file_access_applies()) [self readBatteryAllowingFullExploit:NO];
     if (self.apps.count) [self scanAppsAllowingFullExploit:NO];   // only once calculated
 }
 
@@ -253,6 +275,7 @@ static NSString * const kSIAppSortKey = @"SystemInfoAppSort";
 
 - (void)updateSortMenu
 {
+    if (file_access_applies()) return;   // no app list there
     NSArray *titles = @[ @"Total Size", @"App Size", @"Data Size", @"Name" ];
     NSMutableArray *actions = [NSMutableArray array];
     __weak typeof(self) weakSelf = self;
@@ -310,6 +333,20 @@ static NSString * const kSIAppSortKey = @"SystemInfoAppSort";
         @[ @"Last restart", booted ],
     ];
 
+    // Terminus admission: the allowlist plus, when a manifest profile exists,
+    // the Experimental opt-in (NSUserDefaults CyanideTerminusExperimental).
+    BOOL experimental = terminus_backend_experimental_available();
+    self.terminusSwitchShown = experimental;
+    if (experimental) {
+        self.terminusRows = @[ @[ @"Support", terminus_backend_experimental_enabled()
+                                              ? @"Experimental, on" : @"Experimental, off" ] ];
+    } else if (terminus_backend_support_level() == TerminusSupportSupported) {
+        self.terminusRows = @[ @[ @"Support", @"Supported" ] ];
+    } else if (terminus_backend_file_tools_only()) {
+        self.terminusRows = @[ @[ @"Support", @"iOS beta: file tools only" ] ];
+    } else {
+        self.terminusRows = @[ @[ @"Support", @"Not supported" ] ];
+    }
     NSDictionary *k = settings_kernel_access_status();
     self.kernelRows = @[
         @[ @"State", k[@"state"] ],
@@ -364,7 +401,10 @@ static NSString * const kSIAppSortKey = @"SystemInfoAppSort";
     if (charging != nil || external != nil)
         [rows addObject:@[ @"Power", charging.boolValue ? @"Charging" : external.boolValue ? @"Connected, not charging" : @"On battery" ]];
     self.batteryRows = rows;
-    self.batteryStatus = rows.count ? [NSString stringWithFormat:@"Read from AppleSmartBattery in %@.", source]
+    self.batteryFailed = !rows.count;
+    self.batteryStatus = [source isEqualToString:kSettingsBatterySourceLog]
+        ? @"Charge and power are current. The other values are the latest entry in iOS's battery log."
+        : rows.count ? [NSString stringWithFormat:@"Read from AppleSmartBattery in %@.", source]
                                     : @"The battery driver returned no values.";
 }
 
@@ -372,6 +412,7 @@ static NSString * const kSIAppSortKey = @"SystemInfoAppSort";
 {
     if (self.readingBattery) return;
     self.readingBattery = YES;
+    self.batteryFailed = NO;
     if (!self.batteryRows.count) self.batteryStatus = @"Reading…";
     [self.tableView reloadData];
     __weak typeof(self) weakSelf = self;
@@ -382,13 +423,16 @@ static NSString * const kSIAppSortKey = @"SystemInfoAppSort";
         if (battery) {
             [me applyBattery:battery source:source];
         } else {
+            me.batteryFailed = YES;
             me.batteryRows = nil;   // never show an old reading as current
             BOOL needsRun = [message isEqualToString:kSettingsFullExploitRequiredMessage];
             me.batteryStatus = needsRun
-                ? kSettingsNoKernelAccessHint
+                ? (file_access_applies() ? @"Battery details need kernel access. Tap to start a run."
+                                         : kSettingsNoKernelAccessHint)
                 : (message ?: @"Unavailable.");
-            if (needsRun) [me needsExploit];
+            if (needsRun && (me.batteryTapped || !file_access_applies())) [me needsExploit];
         }
+        me.batteryTapped = NO;
         [me refreshLocal];   // kernel state may have changed too
     });
 }
@@ -434,6 +478,14 @@ static NSString * const kSIAppSortKey = @"SystemInfoAppSort";
 - (void)needsExploit
 {
     __weak typeof(self) weakSelf = self;
+    if (file_access_applies()) {
+        // Asks on every tap, not only once per screen.
+        if (!self.view.window) return;   // left while the battery was tried
+        settings_ensure_explicit_krw_async(self, @"Reading battery details", ^(BOOL ready) {
+            if (ready) [weakSelf readBatteryAllowingFullExploit:NO];
+        });
+        return;
+    }
     settings_tool_needs_exploit(self, self.tableView, @"System Info", ^{
         typeof(self) me = weakSelf;
         if (!me) return;
@@ -447,28 +499,43 @@ static NSString * const kSIAppSortKey = @"SystemInfoAppSort";
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView
 {
-    return SISectionCount;
+    // iOS 27: the app bundles can't be read, so no Apps section (the last one).
+    return file_access_applies() ? SISectionApps : SISectionCount;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section
 {
     switch ((SISection)section) {
-        case SISectionDevice:  return @"Device";
-        case SISectionKernel:  return @"Kernel Access";
-        case SISectionBattery: return @"Battery";
-        case SISectionStorage: return @"Storage";
-        case SISectionApps:    return self.apps.count ? [NSString stringWithFormat:@"%lu Apps", (unsigned long)self.apps.count] : @"Apps";
+        case SISectionDevice:  return CyanideLocalized(@"Device");
+        case SISectionTerminus: return CyanideLocalized(@"Terminus");
+        case SISectionKernel:  return CyanideLocalized(@"Kernel Access");
+        case SISectionBattery: return CyanideLocalized(@"Battery");
+        case SISectionStorage: return CyanideLocalized(@"Storage");
+        case SISectionApps:    return CyanideLocalized(self.apps.count ? [NSString stringWithFormat:@"%lu Apps", (unsigned long)self.apps.count] : @"Apps");
         default: return nil;
     }
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section
 {
-    if (section == SISectionBattery) return self.batteryStatus;
+    if (section == SISectionTerminus) {
+        if (terminus_backend_file_tools_only())
+            return terminus_backend_is_ios_beta_build() ?
+                CyanideLocalized(@"This iOS beta gives kernel access and tools that change files only. Tweaks don't work there yet.") :
+                @"File tools only on this unverified device/build: kernel access and tools that change files work, tweaks don't.";
+        if (!self.terminusSwitchShown)
+            return CyanideLocalized(@"Cyanide runs on exact iOS 27.0 to 27.2.1 device and build pairs with a kernel profile.");
+        return CyanideLocalized(terminus_backend_experimental_imported()
+            ? @"Experimental mode runs Cyanide with offsets from the ios-offsets-db project that have "
+               "not been tested on a phone yet. It may fail or restart the phone. Please send the log either way."
+            : @"Experimental mode runs Cyanide with an untested kernel profile for this device and build. "
+               "It may fail or restart the phone. Please send the log either way.");
+    }
+    if (section == SISectionBattery && !self.batteryFailed) return CyanideLocalized(self.batteryStatus);
     if (section == SISectionApps)
-        return @"Installed apps only, app bundle plus data container. Shared App Group data and system apps are not "
+        return CyanideLocalized(@"Installed apps only, app bundle plus data container. Shared App Group data and system apps are not "
                @"included, so iOS Settings can show larger numbers. “≥” marks an app whose folders couldn't all be read. "
-               @"Pull down to recalculate.";
+               @"Pull down to recalculate.");
     return nil;
 }
 
@@ -476,8 +543,9 @@ static NSString * const kSIAppSortKey = @"SystemInfoAppSort";
 {
     switch ((SISection)section) {
         case SISectionDevice:  return (NSInteger)self.deviceRows.count;
+        case SISectionTerminus: return (NSInteger)self.terminusRows.count + (self.terminusSwitchShown ? 1 : 0) + 2;
         case SISectionKernel:  return (NSInteger)self.kernelRows.count;
-        case SISectionBattery: return (NSInteger)self.batteryRows.count + (self.batteryRows.count ? 0 : 1);
+        case SISectionBattery: return (NSInteger)self.batteryRows.count + (self.batteryRows.count ? 0 : self.batteryFailed ? 2 : 1);
         case SISectionStorage: return (NSInteger)self.storageRows.count;
         case SISectionApps:    return (NSInteger)self.apps.count + (self.appsStatus ? 1 : 0);
         default: return 0;
@@ -490,10 +558,10 @@ static NSString * const kSIAppSortKey = @"SystemInfoAppSort";
     if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:@"value"];
     UIListContentConfiguration *c = [UIListContentConfiguration valueCellConfiguration];
     if (row[0].length) {
-        c.text = row[0];
-        c.secondaryText = row[1];
+        c.text = CyanideLocalized(row[0]);
+        c.secondaryText = CyanideLocalized(row[1]);
     } else {
-        c.text = row[1];   // a full-width note
+        c.text = CyanideLocalized(row[1]);   // a full-width note
         c.textProperties.color = UIColor.secondaryLabelColor;
         c.textProperties.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
     }
@@ -509,7 +577,7 @@ static NSString * const kSIAppSortKey = @"SystemInfoAppSort";
     UITableViewCell *cell = [self.tableView dequeueReusableCellWithIdentifier:@"action"];
     if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"action"];
     UIListContentConfiguration *c = cell.defaultContentConfiguration;
-    c.text = text;
+    c.text = CyanideLocalized(text);
     c.textProperties.color = busy ? UIColor.secondaryLabelColor : self.view.tintColor;
     c.textProperties.numberOfLines = 0;
     cell.contentConfiguration = c;
@@ -524,17 +592,126 @@ static NSString * const kSIAppSortKey = @"SystemInfoAppSort";
     return cell;
 }
 
+- (UITableViewCell *)terminusSwitchCell
+{
+    UITableViewCell *cell = [self.tableView dequeueReusableCellWithIdentifier:@"terminus-switch"];
+    UISwitch *toggle;
+    if (!cell) {
+        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"terminus-switch"];
+        UIListContentConfiguration *c = cell.defaultContentConfiguration;
+        c.text = @"Experimental mode";
+        c.textProperties.numberOfLines = 0;
+        cell.contentConfiguration = c;
+        cell.selectionStyle = UITableViewCellSelectionStyleNone;
+        toggle = [UISwitch new];
+        [toggle addTarget:self action:@selector(terminusToggleChanged:) forControlEvents:UIControlEventValueChanged];
+        cell.accessoryView = toggle;
+    }
+    toggle = (UISwitch *)cell.accessoryView;
+    toggle.on = terminus_backend_experimental_enabled();
+    return cell;
+}
+
+- (UITableViewCell *)forceDynamicSwitchCell
+{
+    UITableViewCell *cell = [self.tableView dequeueReusableCellWithIdentifier:@"force-dyn-switch"];
+    UISwitch *toggle;
+    if (!cell) {
+        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"force-dyn-switch"];
+        UIListContentConfiguration *c = cell.defaultContentConfiguration;
+        c.text = CyanideLocalized(@"Force dynamic offsets (live proof)");
+        c.secondaryText = CyanideLocalized(@"Ignore static RemoteCall rows; re-verify live on next run");
+        c.secondaryTextProperties.color = UIColor.secondaryLabelColor;
+        c.secondaryTextProperties.font = [UIFont preferredFontForTextStyle:UIFontTextStyleCaption1];
+        c.textProperties.numberOfLines = 0;
+        c.secondaryTextProperties.numberOfLines = 0;
+        cell.contentConfiguration = c;
+        cell.selectionStyle = UITableViewCellSelectionStyleNone;
+        toggle = [UISwitch new];
+        [toggle addTarget:self action:@selector(forceDynamicToggleChanged:) forControlEvents:UIControlEventValueChanged];
+        cell.accessoryView = toggle;
+    }
+    toggle = (UISwitch *)cell.accessoryView;
+    toggle.on = terminus_backend_force_dynamic_offsets();
+    return cell;
+}
+
+- (void)forceDynamicToggleChanged:(UISwitch *)toggle
+{
+    if (!toggle.isOn) {
+        terminus_backend_set_force_dynamic_offsets(false);
+        [self refreshLocal];
+        return;
+    }
+    toggle.on = NO;
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:
+        CyanideLocalized(@"Force live-only offsets?")
+        message:CyanideLocalized(@"Cyanide will ignore the static RemoteCall offset table and derive every "
+            "offset from read-only live kernel proofs on the next run. Sessions or tweaks stay blocked if any "
+            "proof fails. On A13, verified tweaks run through A13 Legacy. Turning this on also resets the stored "
+            "dynamic promotion for this device/build. Please send the log or use “Copy Live Offset Report”.")
+        preferredStyle:UIAlertControllerStyleAlert];
+    [ac addAction:[UIAlertAction actionWithTitle:CyanideLocalized(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [ac addAction:[UIAlertAction actionWithTitle:CyanideLocalized(@"Enable") style:UIAlertActionStyleDefault
+                                         handler:^(UIAlertAction *a) {
+        terminus_backend_set_force_dynamic_offsets(true);
+        [self refreshLocal];
+    }]];
+    [self presentViewController:ac animated:YES completion:nil];
+}
+
+// Off is applied right away. On asks first: the first run with Experimental
+// may fail or restart the phone.
+- (void)terminusToggleChanged:(UISwitch *)toggle
+{
+    if (!toggle.isOn) {
+        terminus_backend_set_experimental_enabled(false);
+        [self refreshLocal];
+        return;
+    }
+    toggle.on = NO;   // re-set below if confirmed
+    const char *identifier = terminus_backend_experimental_identifier();
+    const char *source = terminus_backend_experimental_imported()
+        ? CyanideLocalized(@" from the ios-offsets-db project").UTF8String
+        : "";
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Enable Experimental mode?"
+        message:[NSString stringWithFormat:
+            CyanideLocalized(@"Cyanide has a kernel profile for this device and build (%s)%s, "
+             "but it has not been tested on a phone yet. A run may fail or restart the "
+             "phone. Please send the log either way. You can turn this off here at any time."),
+            identifier ? identifier : "?", source]
+        preferredStyle:UIAlertControllerStyleAlert];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Enable" style:UIAlertActionStyleDefault
+                                         handler:^(UIAlertAction *a) {
+        terminus_backend_set_experimental_enabled(true);
+        [self refreshLocal];
+    }]];
+    [self presentViewController:ac animated:YES completion:nil];
+}
+
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath
 {
     NSUInteger row = (NSUInteger)indexPath.row;
     switch ((SISection)indexPath.section) {
         case SISectionDevice:  return [self valueCell:self.deviceRows[row]];
+        case SISectionTerminus: {
+            NSUInteger terminusEnd = (NSUInteger)self.terminusRows.count + (self.terminusSwitchShown ? 1 : 0);
+            if (self.terminusSwitchShown && row == (NSUInteger)self.terminusRows.count)
+                return [self terminusSwitchCell];
+            if (row == terminusEnd) return [self forceDynamicSwitchCell];
+            if (row == terminusEnd + 1)
+                return [self actionCell:@"Copy Live Offset Report" busy:NO];
+            return [self valueCell:self.terminusRows[row]];
+        }
         case SISectionKernel:  return [self valueCell:self.kernelRows[row]];
         case SISectionStorage: return [self valueCell:self.storageRows[row]];
         case SISectionBattery:
             if (self.batteryRows.count) return [self valueCell:self.batteryRows[row]];
+            if (row == 1) return CYNoticeCell(CyanideLocalized(self.batteryStatus));
             return [self actionCell:self.readingBattery ? @"Reading battery…" : @"Read Battery Info" busy:self.readingBattery];
         case SISectionApps: {
+            if (self.appsStatus && row == 0 && !self.scanningApps) return CYNoticeCell(CyanideLocalized(self.appsStatus));
             if (self.appsStatus && row == 0) return [self actionCell:self.appsStatus busy:self.scanningApps];
             SIApp *app = self.apps[row - (self.appsStatus ? 1 : 0)];
             UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"app"];
@@ -546,8 +723,8 @@ static NSString * const kSIAppSortKey = @"SystemInfoAppSort";
             c.imageProperties.tintColor = UIColor.tertiaryLabelColor;
             c.text = app.name;
             c.textProperties.numberOfLines = 1;
-            c.secondaryText = [NSString stringWithFormat:@"App %@ · Data %@%@", si_bytes(app.appBytes), si_bytes(app.dataBytes),
-                               app.incomplete ? @" · partly unreadable" : @""];
+            c.secondaryText = [NSString stringWithFormat:CyanideLocalized(@"App %@ · Data %@%@"), si_bytes(app.appBytes), si_bytes(app.dataBytes),
+                               app.incomplete ? CyanideLocalized(@" · partly unreadable") : @""];
             c.secondaryTextProperties.color = UIColor.secondaryLabelColor;
             c.secondaryTextProperties.numberOfLines = 1;
             cell.contentConfiguration = c;
@@ -573,8 +750,26 @@ static NSString * const kSIAppSortKey = @"SystemInfoAppSort";
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath
 {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    if (indexPath.section == SISectionTerminus) {
+        NSUInteger terminusEnd = (NSUInteger)self.terminusRows.count + (self.terminusSwitchShown ? 1 : 0);
+        if ((NSUInteger)indexPath.row == terminusEnd + 1) {
+            NSString *report = terminus_backend_live_offset_report();
+            UIPasteboard.generalPasteboard.string = report;
+            NSString *summary = report;
+            NSRange r = [report rangeOfString:@"SUMMARY:"];
+            if (r.location != NSNotFound) summary = [report substringFromIndex:r.location];
+            else if (summary.length > 600) summary = [summary substringToIndex:600];
+            UIAlertController *ac = [UIAlertController alertControllerWithTitle:
+                CyanideLocalized(@"Live Offset Report Copied")
+                message:summary preferredStyle:UIAlertControllerStyleAlert];
+            [ac addAction:[UIAlertAction actionWithTitle:CyanideLocalized(@"OK") style:UIAlertActionStyleDefault handler:nil]];
+            [self presentViewController:ac animated:YES completion:nil];
+        }
+        return;
+    }
     if (indexPath.section == SISectionBattery && !self.batteryRows.count && !self.readingBattery) {
-        if (![self.batteryStatus isEqualToString:kSettingsNoKernelAccessHint])
+        self.batteryTapped = YES;
+        if (file_access_applies() || ![self.batteryStatus isEqualToString:kSettingsNoKernelAccessHint])
             [self readBatteryAllowingFullExploit:NO];
     } else if (indexPath.section == SISectionApps && self.appsStatus && indexPath.row == 0 && !self.scanningApps) {
         if (![self.appsStatus isEqualToString:kSettingsNoKernelAccessHint])

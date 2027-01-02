@@ -5,6 +5,7 @@
 
 #import "PackageDetailViewController.h"
 #import "../Localization/CyanideLanguage.h"
+#import "CYNotice.h"
 #import "CYIconBadge.h"
 #import "PackageQueue.h"
 #import "../LogTextView.h"
@@ -13,9 +14,6 @@
 #import "../tweaks/RepoTweaks.h"
 #import <math.h>
 
-
-static NSString * const kCallRecordingDisclosureAcceptedDefault =
-    @"installer.callRecordingSoundDisclosureAccepted";
 
 static NSString *pkgdetail_string_or_empty(id value)
 {
@@ -86,43 +84,6 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
 @end
 
 @implementation PackageDetailViewController
-
-+ (void)presentCallRecordingDisclosureIfNeededFromViewController:(UIViewController *)presenter
-                                                  confirmHandler:(dispatch_block_t)confirmHandler
-{
-    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
-    if ([d boolForKey:kCallRecordingDisclosureAcceptedDefault]) {
-        if (confirmHandler) confirmHandler();
-        return;
-    }
-
-    UIAlertController *alert =
-        [UIAlertController alertControllerWithTitle:@"Call Recording Disclosure"
-                                            message:@"Silencing call-recording disclosure sounds may violate consent, notice, or privacy laws where you live or where the call participants are located. Only use this where you have permission and understand the rules that apply to you.\n\nCyanide modifies CallServices system files and keeps a backup when possible. You can restore the original sounds from this package."
-                                     preferredStyle:UIAlertControllerStyleAlert];
-
-    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel"
-                                              style:UIAlertActionStyleCancel
-                                            handler:nil]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"I Understand, Silence"
-                                              style:UIAlertActionStyleDestructive
-                                            handler:^(UIAlertAction *_) {
-        [d setBool:YES forKey:kCallRecordingDisclosureAcceptedDefault];
-        if (confirmHandler) confirmHandler();
-    }]];
-    [presenter presentViewController:alert animated:YES completion:nil];
-}
-
-// "Manual-control" packages are stateless from the Installer's POV: the user
-// just queues an install or uninstall intent and confirms. The NanoRegistry
-// override is the archetype. The detail view shows a menu instead of a
-// toggle button so the user sees both options.
-- (BOOL)isManualPackage
-{
-    return self.package.kind == PackageInstallKindNanoRegistry
-        || self.package.kind == PackageInstallKindCallRecordingSound
-        || self.package.kind == PackageInstallKindHideHomeBar;
-}
 
 - (BOOL)isDirectToolPackage
 {
@@ -199,49 +160,6 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
     }
 }
 
-- (NSString *)manualActionTitleForIntent:(PackageQueueIntent)intent
-{
-    if (intent != PackageQueueIntentNone) {
-        if (self.package.kind == PackageInstallKindNanoRegistry) {
-            return (intent == PackageQueueIntentInstall) ? @"Cancel Apply" : @"Cancel Remove";
-        }
-        if (self.package.kind == PackageInstallKindCallRecordingSound) {
-            return (intent == PackageQueueIntentInstall) ? @"Cancel Silence" : @"Cancel Restore";
-        }
-        if (self.package.kind == PackageInstallKindHideHomeBar) {
-            return (intent == PackageQueueIntentInstall) ? @"Cancel Hide" : @"Cancel Restore";
-        }
-        return (intent == PackageQueueIntentInstall) ? @"Cancel Disable" : @"Cancel Enable";
-    }
-    if (self.package.kind == PackageInstallKindNanoRegistry) return @"Apply/Remove";
-    if (self.package.kind == PackageInstallKindCallRecordingSound) return @"Silence/Restore";
-    if (self.package.kind == PackageInstallKindHideHomeBar) return self.package.isInstalled ? @"Restore" : @"Hide";
-    return @"Disable/Enable";
-}
-
-- (NSString *)manualStateText
-{
-    PackageQueueIntent intent = [[PackageQueue sharedQueue] intentForPackage:self.package];
-    if (self.package.kind == PackageInstallKindNanoRegistry) {
-        if (intent == PackageQueueIntentInstall) return @"Apply Pending";
-        if (intent == PackageQueueIntentUninstall) return @"Remove Pending";
-        return @"Manual Control";
-    }
-    if (self.package.kind == PackageInstallKindCallRecordingSound) {
-        if (intent == PackageQueueIntentInstall) return @"Silence Pending";
-        if (intent == PackageQueueIntentUninstall) return @"Restore Pending";
-        return @"Manual Control";
-    }
-    if (self.package.kind == PackageInstallKindHideHomeBar) {
-        if (intent == PackageQueueIntentInstall) return @"Hide Pending";
-        if (intent == PackageQueueIntentUninstall) return @"Restore Pending";
-        return self.package.isInstalled ? @"Hidden" : @"Ready";
-    }
-    if (intent == PackageQueueIntentInstall) return @"Disable Pending";
-    if (intent == PackageQueueIntentUninstall) return @"Enable Pending";
-    return @"Manual Control";
-}
-
 - (NSString *)toggleStateText
 {
     PackageQueueIntent intent = [[PackageQueue sharedQueue] intentForPackage:self.package];
@@ -253,7 +171,8 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
         if (self.package.isInstalled) return @"Installed";
         return @"Available";
     }
-    if (intent == PackageQueueIntentInstall) return @"Activation Pending";
+    if (intent == PackageQueueIntentInstall)
+        return self.package.isInstalled && settings_tweak_is_applied(self.package.enabledKey) ? @"Re-apply Pending" : @"Activation Pending";
     if (intent == PackageQueueIntentUninstall) return @"Deactivation Pending";
     if (self.package.isInstalled) return @"Installed";
     return @"Inactive";
@@ -272,23 +191,13 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
 - (NSString *)packageStateText
 {
     if ([self isDirectToolPackage]) return @"Manual Control";
-    return [self isManualPackage] ? [self manualStateText] : [self toggleStateText];
+    return [self toggleStateText];
 }
 
 - (UIColor *)packageStateColor
 {
     if ([self isDirectToolPackage]) return UIColor.secondaryLabelColor;
-    return [self isManualPackage] ? [self manualStateColor] : [self toggleStateColor];
-}
-
-- (UIColor *)manualStateColor
-{
-    PackageQueueIntent intent = [[PackageQueue sharedQueue] intentForPackage:self.package];
-    if (intent != PackageQueueIntentNone) return self.view.tintColor;
-    if (self.package.kind == PackageInstallKindHideHomeBar && self.package.isInstalled) {
-        return UIColor.systemGreenColor;
-    }
-    return UIColor.secondaryLabelColor;
+    return [self toggleStateColor];
 }
 
 - (BOOL)presentQueueConflictIfNeededForIntent:(PackageQueueIntent)intent
@@ -300,9 +209,8 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
         return NO;
     }
 
-    BOOL hideHomeBarReason = [reason containsString:@"Hide Home Bar"];
     UIAlertController *alert =
-        [UIAlertController alertControllerWithTitle:(hideHomeBarReason ? @"Run Hide Home Bar Alone" : @"Cannot Queue Install")
+        [UIAlertController alertControllerWithTitle:@"Cannot Queue Install"
                                             message:reason ?: @"This package cannot be queued yet."
                                      preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"OK"
@@ -317,112 +225,6 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
     NSMutableArray<NSArray<NSString *> *> *rows = [self.infoRows mutableCopy];
     [rows addObject:@[@"State", [self packageStateText]]];
     return rows;
-}
-
-- (void)queueManualIntent:(PackageQueueIntent)intent
-{
-    if ([self presentQueueConflictIfNeededForIntent:intent]) return;
-
-    if (self.package.kind == PackageInstallKindNanoRegistry) {
-        log_user("[INSTALLER] Pending watch-pairing %s\n",
-                 intent == PackageQueueIntentInstall ? "apply" : "remove");
-    } else if (self.package.kind == PackageInstallKindCallRecordingSound) {
-        log_user("[INSTALLER] Pending call-recording sound %s\n",
-                 intent == PackageQueueIntentInstall ? "silence" : "restore");
-    } else if (self.package.kind == PackageInstallKindHideHomeBar) {
-        log_user("[INSTALLER] Pending home bar %s\n",
-                 intent == PackageQueueIntentInstall ? "hide" : "restore");
-    } else {
-        log_user("[INSTALLER] Pending OTA %s\n",
-                 intent == PackageQueueIntentInstall ? "disable" : "enable");
-    }
-    [[PackageQueue sharedQueue] queueIntent:intent forPackage:self.package];
-}
-
-- (UIMenu *)manualActionMenu
-{
-    // The menu is owned by self's navigation item, so its handlers take self
-    // weakly; a strong capture kept the detail page alive after it was popped.
-    __weak typeof(self) weakSelf = self;
-    if (self.package.kind == PackageInstallKindNanoRegistry) {
-        UIAction *apply = [UIAction actionWithTitle:@"Apply Pairing Override"
-                                              image:[UIImage systemImageNamed:@"applewatch.radiowaves.left.and.right"]
-                                         identifier:nil
-                                            handler:^(__kindof UIAction *_) {
-            [weakSelf queueManualIntent:PackageQueueIntentInstall];
-        }];
-
-        UIAction *remove = [UIAction actionWithTitle:@"Remove Pairing Override"
-                                               image:[UIImage systemImageNamed:@"xmark.circle"]
-                                          identifier:nil
-                                             handler:^(__kindof UIAction *_) {
-            [weakSelf queueManualIntent:PackageQueueIntentUninstall];
-        }];
-        remove.attributes = UIMenuElementAttributesDestructive;
-
-        return [UIMenu menuWithTitle:@"Watch Pairing Override" children:@[apply, remove]];
-    }
-
-    if (self.package.kind == PackageInstallKindCallRecordingSound) {
-        UIAction *silence = [UIAction actionWithTitle:@"Silence Disclosure Sounds"
-                                                image:[UIImage systemImageNamed:@"speaker.slash.fill"]
-                                           identifier:nil
-                                              handler:^(__kindof UIAction *_) {
-            typeof(self) strongSelf = weakSelf;
-            if (!strongSelf) return;
-            [PackageDetailViewController
-                presentCallRecordingDisclosureIfNeededFromViewController:strongSelf
-                                                          confirmHandler:^{
-                [weakSelf queueManualIntent:PackageQueueIntentInstall];
-            }];
-        }];
-        silence.attributes = UIMenuElementAttributesDestructive;
-
-        UIAction *restore = [UIAction actionWithTitle:@"Restore Original Sounds"
-                                                image:[UIImage systemImageNamed:@"speaker.wave.2.fill"]
-                                           identifier:nil
-                                              handler:^(__kindof UIAction *_) {
-            [weakSelf queueManualIntent:PackageQueueIntentUninstall];
-        }];
-
-        return [UIMenu menuWithTitle:@"Call Recording Sound" children:@[silence, restore]];
-    }
-
-    if (self.package.kind == PackageInstallKindHideHomeBar) {
-        UIAction *hide = [UIAction actionWithTitle:@"Hide Home Bar"
-                                             image:[UIImage systemImageNamed:@"line.3.horizontal"]
-                                        identifier:nil
-                                           handler:^(__kindof UIAction *_) {
-            [weakSelf queueManualIntent:PackageQueueIntentInstall];
-        }];
-        hide.attributes = UIMenuElementAttributesDestructive;
-
-        UIAction *restore = [UIAction actionWithTitle:@"Restore Home Bar"
-                                                image:[UIImage systemImageNamed:@"arrow.clockwise"]
-                                           identifier:nil
-                                              handler:^(__kindof UIAction *_) {
-            [weakSelf queueManualIntent:PackageQueueIntentUninstall];
-        }];
-
-        return [UIMenu menuWithTitle:@"Home Bar" children:@[hide, restore]];
-    }
-
-    UIAction *disable = [UIAction actionWithTitle:@"Disable OTA Updates"
-                                            image:[UIImage systemImageNamed:@"icloud.slash"]
-                                       identifier:nil
-                                          handler:^(__kindof UIAction *_) {
-        [weakSelf queueManualIntent:PackageQueueIntentInstall];
-    }];
-    disable.attributes = UIMenuElementAttributesDestructive;
-
-    UIAction *enable = [UIAction actionWithTitle:@"Enable OTA Updates"
-                                           image:[UIImage systemImageNamed:@"icloud"]
-                                      identifier:nil
-                                         handler:^(__kindof UIAction *_) {
-        [weakSelf queueManualIntent:PackageQueueIntentUninstall];
-    }];
-
-    return [UIMenu menuWithTitle:@"OTA Updates" children:@[disable, enable]];
 }
 
 - (instancetype)initWithPackage:(Package *)package
@@ -470,19 +272,19 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
 
 - (BOOL)requiresThemeSelection
 {
-    return [self.package.identifier isEqualToString:@"com.darksword.themer"] ||
-           [self.package.identifier isEqualToString:@"com.darksword.snowboardlite"];
+    return [self.package.identifier isEqualToString:@"com.cyanide.themer"] ||
+           [self.package.identifier isEqualToString:@"com.cyanide.snowboardlite"];
 }
 
 - (BOOL)isLiveWPPackage
 {
-    return [self.package.identifier isEqualToString:@"com.darksword.livewp"];
+    return [self.package.identifier isEqualToString:@"com.cyanide.livewp"];
 }
 
 - (BOOL)needsThemeBeforeInstall
 {
     if (![self requiresThemeSelection] || self.package.isInstalled) return NO;
-    if ([self.package.identifier isEqualToString:@"com.darksword.snowboardlite"]) {
+    if ([self.package.identifier isEqualToString:@"com.cyanide.snowboardlite"]) {
         return !settings_snowboardlite_has_selected_theme();
     }
     return !settings_themer_has_selected_theme();
@@ -503,7 +305,6 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
     // so suppress the large nav title here — otherwise it duplicates the name
     // and hangs to the far left of the inset-grouped cards. This gives the
     // standard "detail page" look (small centered nav title, big content title).
-    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
     self.tableView.tableHeaderView = [self buildHeaderView];
     [self updateActionButton];
 
@@ -592,11 +393,6 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
         badge = [self badgeWithText:@"MANUAL"
                          background:[UIColor.secondaryLabelColor colorWithAlphaComponent:0.16]
                           textColor:UIColor.secondaryLabelColor];
-    } else if ([self isManualPackage]) {
-        UIColor *color = [self manualStateColor];
-        badge = [self badgeWithText:[self manualStateText].uppercaseString
-                         background:[color colorWithAlphaComponent:0.16]
-                          textColor:color];
     } else if (intent != PackageQueueIntentNone || self.package.isInstalled) {
         UIColor *color = [self packageStateColor];
         badge = [self badgeWithText:[self packageStateText].uppercaseString
@@ -627,17 +423,17 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
     NSMutableArray<NSLayoutConstraint *> *cs = [NSMutableArray array];
     [cs addObjectsFromArray:@[
         [iconView.topAnchor      constraintEqualToAnchor:header.topAnchor constant:16.0],
-        [iconView.centerXAnchor  constraintEqualToAnchor:header.centerXAnchor],
+        [iconView.centerXAnchor  constraintEqualToAnchor:header.safeAreaLayoutGuide.centerXAnchor],
         [iconView.widthAnchor    constraintEqualToConstant:60.0],
         [iconView.heightAnchor   constraintEqualToConstant:54.0],
 
         [nameLabel.topAnchor      constraintEqualToAnchor:iconView.bottomAnchor constant:12.0],
-        [nameLabel.leadingAnchor  constraintEqualToAnchor:header.leadingAnchor constant:16.0],
-        [nameLabel.trailingAnchor constraintEqualToAnchor:header.trailingAnchor constant:-16.0],
+        [nameLabel.leadingAnchor  constraintEqualToAnchor:header.safeAreaLayoutGuide.leadingAnchor constant:16.0],
+        [nameLabel.trailingAnchor constraintEqualToAnchor:header.safeAreaLayoutGuide.trailingAnchor constant:-16.0],
 
         [subLabel.topAnchor       constraintEqualToAnchor:nameLabel.bottomAnchor constant:3.0],
-        [subLabel.leadingAnchor   constraintEqualToAnchor:header.leadingAnchor constant:16.0],
-        [subLabel.trailingAnchor  constraintEqualToAnchor:header.trailingAnchor constant:-16.0],
+        [subLabel.leadingAnchor   constraintEqualToAnchor:header.safeAreaLayoutGuide.leadingAnchor constant:16.0],
+        [subLabel.trailingAnchor  constraintEqualToAnchor:header.safeAreaLayoutGuide.trailingAnchor constant:-16.0],
     ]];
 
     // Anchor the *last* element to the bottom so the header self-sizes. Bumped
@@ -647,7 +443,7 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
     if (badge) {
         [cs addObjectsFromArray:@[
             [badge.topAnchor       constraintEqualToAnchor:subLabel.bottomAnchor constant:12.0],
-            [badge.centerXAnchor   constraintEqualToAnchor:header.centerXAnchor],
+            [badge.centerXAnchor   constraintEqualToAnchor:header.safeAreaLayoutGuide.centerXAnchor],
             [badge.bottomAnchor    constraintEqualToAnchor:header.bottomAnchor constant:-14.0],
         ]];
     } else {
@@ -695,7 +491,6 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
 {
     PackageQueueIntent intent = [[PackageQueue sharedQueue] intentForPackage:self.package];
     BOOL installed = self.package.isInstalled;
-    BOOL manual = [self isManualPackage];
     BOOL directTool = [self isDirectToolPackage];
 
     NSString *title;
@@ -708,19 +503,14 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
         title = @"Open Controls";
         tint = self.view.tintColor;
         style = UIBarButtonItemStyleDone;
-    } else if (manual) {
-        title = [self manualActionTitleForIntent:intent];
-        tint = (intent != PackageQueueIntentNone)
-            ? UIColor.secondaryLabelColor
-            : self.view.tintColor;
-        if (intent == PackageQueueIntentNone) style = UIBarButtonItemStyleDone;
     } else if ([self canApplyNow]) {
         title = @"Apply Now";
         tint = self.view.tintColor;
         style = UIBarButtonItemStyleDone;
     } else if (intent != PackageQueueIntentNone) {
         title = @"Cancel";
-        tint = UIColor.secondaryLabelColor;
+        // Grey is for the buttons that do nothing ("Disabled").
+        tint = self.view.tintColor;
     } else if (installed && [self isLiveWPPackage] && [self hasSettingsBundle]) {
         title = @"Change Video";
         tint = self.view.tintColor;
@@ -755,20 +545,42 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
         style = UIBarButtonItemStyleDone;
     }
 
-    BOOL applyNow = !manual && !directTool && [self canApplyNow];
-    BOOL useMenu = (manual && intent == PackageQueueIntentNone) || applyNow;
+    BOOL applyNow = !directTool && [self canApplyNow];
     UIBarButtonItem *item = [[UIBarButtonItem alloc] initWithTitle:title
                                                              style:style
-                                                            target:useMenu ? nil : self
-                                                            action:useMenu ? nil : @selector(didTapAction)];
+                                                            target:applyNow ? nil : self
+                                                            action:applyNow ? nil : @selector(didTapAction)];
     if (applyNow) {
         item.menu = [self applyNowMenu];
-    } else if (useMenu) {
-        item.menu = [self manualActionMenu];
     }
     if (tint) item.tintColor = tint;
     item.enabled = !self.package.isInstallDisabled || installed || intent != PackageQueueIntentNone;
-    self.navigationItem.rightBarButtonItem = item;
+    if ([self canApplyAgain]) {
+        UIBarButtonItem *again = [[UIBarButtonItem alloc] initWithTitle:@"Apply Again"
+                                                                  style:UIBarButtonItemStylePlain
+                                                                 target:self
+                                                                 action:@selector(didTapApplyAgain)];
+        self.navigationItem.title = @"";   // room for both; the name is in the header
+        self.navigationItem.rightBarButtonItems = @[item, again];
+    } else {
+        self.navigationItem.title = self.package.name;
+        self.navigationItem.rightBarButtonItems = @[item];
+    }
+}
+
+// An active tweak with nothing pending. Without this, applying it again (after
+// iOS dropped it, say) meant deactivating and activating it.
+- (BOOL)canApplyAgain
+{
+    return self.package.kind == PackageInstallKindToggle && self.package.isInstalled &&
+           !self.package.isInstallDisabled && settings_tweak_is_applied(self.package.enabledKey) &&
+           [[PackageQueue sharedQueue] intentForPackage:self.package] == PackageQueueIntentNone;
+}
+
+- (void)didTapApplyAgain
+{
+    log_user("[INSTALLER] Apply again: %s\n", self.package.name.UTF8String);
+    [[PackageQueue sharedQueue] applyPackageNow:self.package];
 }
 
 // An enabled toggle tweak waiting to be applied again (Cyanide was reopened,
@@ -802,7 +614,7 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
         typeof(self) strongSelf = weakSelf;
         if (!strongSelf) return;
         log_user("[INSTALLER] Deactivated %s\n", strongSelf.package.name.UTF8String);
-        [[PackageQueue sharedQueue] removePackage:strongSelf.package];
+        [[PackageQueue sharedQueue] deactivatePackage:strongSelf.package];
     }];
     deactivate.attributes = UIMenuElementAttributesDestructive;
     return [UIMenu menuWithTitle:@"" children:@[ apply, deactivate ]];
@@ -845,12 +657,7 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
         [self promptConfigureBeforeInstall];
         return;
     }
-    // Manual packages dispatch via menu — didTapAction should never run for
-    // them when intent == None (the bar item carries a UIMenu instead of a
-    // selector target).
-    if ([self isManualPackage]) {
-        return;
-    } else if ([self repoTweakHasUpdate]) {
+    if ([self repoTweakHasUpdate]) {
         if ([self presentQueueConflictIfNeededForIntent:PackageQueueIntentInstall]) return;
         log_user("[INSTALLER] Pending update: %s\n", self.package.name.UTF8String);
         [[PackageQueue sharedQueue] queueIntent:PackageQueueIntentInstall forPackage:self.package];
@@ -871,7 +678,7 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
 
 - (void)promptSelectThemeBeforeInstall
 {
-    BOOL snowBoardLite = [self.package.identifier isEqualToString:@"com.darksword.snowboardlite"];
+    BOOL snowBoardLite = [self.package.identifier isEqualToString:@"com.cyanide.snowboardlite"];
     NSString *message = snowBoardLite
         ? @"SnowBoard Lite needs a selected theme before it can be activated. Choose iOS 6 Theme or import a SnowBoard/IconBundles theme first."
         : @"Icon themes need a selected theme before they can be activated. Choose iOS 6 Theme or import a custom theme first.";
@@ -893,7 +700,7 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
 {
     NSString *msg = [NSString stringWithFormat:
         @"%@ has configurable options. Set them up first so the tweak applies with your preferences on the first activation.",
-        self.package.name];
+        CyanideLocalized(self.package.name)];
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Customize Before Activating?"
                                                                    message:msg
                                                             preferredStyle:UIAlertControllerStyleAlert];
@@ -1104,12 +911,12 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section
 {
     if ([self sectionAtIndex:section] == PackageDetailSectionAction) {
-        return @"Settings can be changed before or after activation.";
+        return CyanideLocalized(@"Settings can be changed before or after activation.");
     }
     if ([self sectionAtIndex:section] == PackageDetailSectionRepoOptions) {
-        return self.package.repoTweakUsesQuickLoader
+        return CyanideLocalized(self.package.repoTweakUsesQuickLoader
             ? @"Saved here before install; QuickLoader applies these values when the queued package runs."
-            : @"Saved here before install; Cyanide applies these values through the native package backend.";
+            : @"Saved here before install; Cyanide applies these values through the native package backend.");
     }
     return nil;
 }
@@ -1117,49 +924,8 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath
 {
     switch ([self sectionAtIndex:indexPath.section]) {
-        case PackageDetailSectionWarning: {
-            UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"WarningCell"];
-            if (!cell) {
-                cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault
-                                              reuseIdentifier:@"WarningCell"];
-                cell.selectionStyle = UITableViewCellSelectionStyleNone;
-            }
-            // Wipe any previous subviews from cell reuse before rebuilding.
-            for (UIView *v in [cell.contentView.subviews copy]) [v removeFromSuperview];
-            cell.textLabel.text   = nil;
-            cell.imageView.image  = nil;
-            cell.backgroundColor  = [UIColor.systemRedColor colorWithAlphaComponent:0.14];
-
-            UIImageView *icon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"exclamationmark.triangle.fill"]];
-            icon.translatesAutoresizingMaskIntoConstraints = NO;
-            icon.tintColor = UIColor.systemRedColor;
-            icon.preferredSymbolConfiguration =
-                [UIImageSymbolConfiguration configurationWithPointSize:20.0 weight:UIImageSymbolWeightSemibold];
-            [icon setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
-            [icon setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
-            [cell.contentView addSubview:icon];
-
-            UILabel *label = [[UILabel alloc] init];
-            label.translatesAutoresizingMaskIntoConstraints = NO;
-            label.text = self.package.unstableWarning;
-            label.textColor = UIColor.systemRedColor;
-            label.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightSemibold];
-            label.numberOfLines = 0;
-            [cell.contentView addSubview:label];
-
-            UILayoutGuide *m = cell.contentView.layoutMarginsGuide;
-            [NSLayoutConstraint activateConstraints:@[
-                [icon.leadingAnchor    constraintEqualToAnchor:m.leadingAnchor],
-                [icon.topAnchor        constraintEqualToAnchor:m.topAnchor constant:2.0],
-                [icon.widthAnchor      constraintEqualToConstant:22.0],
-
-                [label.leadingAnchor   constraintEqualToAnchor:icon.trailingAnchor constant:10.0],
-                [label.trailingAnchor  constraintEqualToAnchor:m.trailingAnchor],
-                [label.topAnchor       constraintEqualToAnchor:m.topAnchor],
-                [label.bottomAnchor    constraintEqualToAnchor:m.bottomAnchor],
-            ]];
-            return cell;
-        }
+        case PackageDetailSectionWarning:
+            return CYNoticeCell(CyanideLocalized(self.package.unstableWarning));
         case PackageDetailSectionKnownIssues: {
             UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"KnownIssuesCell"];
             if (!cell) {
@@ -1205,7 +971,7 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
             for (NSUInteger i = 0; i < issues.count; i++) {
                 if (i > 0) [body appendAttributedString:[[NSAttributedString alloc] initWithString:@"\n"]];
                 [body appendAttributedString:[[NSAttributedString alloc] initWithString:@"•  " attributes:bulletAttrs]];
-                [body appendAttributedString:[[NSAttributedString alloc] initWithString:issues[i] attributes:textAttrs]];
+                [body appendAttributedString:[[NSAttributedString alloc] initWithString:CyanideLocalized(issues[i]) attributes:textAttrs]];
             }
 
             UILabel *bodyLabel = [[UILabel alloc] init];
@@ -1292,7 +1058,7 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
             ps.lineSpacing = 4.0;
             ps.paragraphSpacing = 12.0;
             descLabel.attributedText = [[NSAttributedString alloc]
-                initWithString:self.package.longDescription ?: @""
+                initWithString:CyanideLocalized(self.package.longDescription) ?: @""
                     attributes:@{
                         NSFontAttributeName: descLabel.font,
                         NSForegroundColorAttributeName: descLabel.textColor,
@@ -1335,8 +1101,8 @@ typedef NS_ENUM(NSInteger, PackageDetailSection) {
                                               reuseIdentifier:@"ActionCell"];
             }
             cell.textLabel.text = [self isDirectToolPackage]
-                ? [NSString stringWithFormat:@"Open %@", self.package.name]
-                : [NSString stringWithFormat:@"Customize %@", self.package.name];
+                ? [NSString stringWithFormat:CyanideLocalized(@"Open %@"), CyanideLocalized(self.package.name)]
+                : [NSString stringWithFormat:CyanideLocalized(@"Customize %@"), CyanideLocalized(self.package.name)];
             cell.textLabel.textColor = self.view.tintColor;
             cell.textLabel.font = [UIFont systemFontOfSize:17.0 weight:UIFontWeightSemibold];
             cell.detailTextLabel.text = [self isDirectToolPackage]

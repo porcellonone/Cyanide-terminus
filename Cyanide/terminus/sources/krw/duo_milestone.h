@@ -1,3 +1,8 @@
+// Part of Terminus, https://github.com/Revealer-team/Terminus
+// Copyright (C) 2026 Terminus contributors. License: GPL-3.0.
+// Modified for Cyanide since 2026-12-26. See PROVENANCE.txt and
+// LICENSE-Terminus-GPL-3.0.txt in Cyanide/terminus.
+
 #import <Foundation/Foundation.h>
 
 #import "krw.h"
@@ -7,6 +12,11 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// True only for exact, statically verified arm64e.x1 layouts.
 FOUNDATION_EXPORT BOOL krw_duo_remotecall_milestone_is_supported(void);
+
+/// Optional SpringBoard PID hint for the RemoteCall target. The target session
+/// validates the PID's kernel p_comm and falls back to the allproc name walk if
+/// the hint is stale, so this only avoids the 81s A13 process-name scan.
+FOUNDATION_EXPORT void krw_duo_set_target_pid_hint(pid_t pid);
 
 /// Layout-correct pointer helpers for the worker-side TRO script.
 FOUNDATION_EXPORT BOOL RCDuoWorkerIsKernelPointer(uint64_t value);
@@ -182,17 +192,51 @@ FOUNDATION_EXPORT BOOL krw_duo_memory_probe(
 /// VM-map/page-mapping path is used.
 FOUNDATION_EXPORT BOOL krw_duo_general_session_start(
     krw_log_block_t _Nullable logger, NSError **error);
+FOUNDATION_EXPORT BOOL krw_duo_general_session_start_for_process(
+    const char * _Nullable processName,
+    krw_log_block_t _Nullable logger, NSError **error);
 /// YES after a Duo session retained SpringBoard's target exception handler
 /// (threads_ro rotated). A SpringBoard/device reboot is required before the
 /// next session; the target thread cannot be safely re-armed in this boot.
 FOUNDATION_EXPORT BOOL TerminusDuoCleanupRequiresReboot(void);
+/// YES when that session ended cleanly otherwise: a new Cyanide process can
+/// open the next one, so closing and reopening the app is enough.
+FOUNDATION_EXPORT BOOL TerminusDuoCleanupReopenSuffices(void);
 FOUNDATION_EXPORT void krw_duo_general_session_stop(void);
 FOUNDATION_EXPORT BOOL krw_duo_general_session_active(void);
+/// YES after a general-session start timed out waiting for ready; the session
+/// thread may still be unwinding, so this process must be reopened first.
+FOUNDATION_EXPORT BOOL krw_duo_general_session_start_stalled(void);
+/// Why a general session ended by itself; None while it runs and after a
+/// normal stop. Reset when the next session starts.
+typedef NS_ENUM(int, KRWDuoSessionLoss) {
+    KRWDuoSessionLossNone = 0,
+    /// The SpringBoard that owned the held thread exited.
+    KRWDuoSessionLossRestarted = 1,
+    /// SpringBoard's main thread had to be given back before the watchdog.
+    KRWDuoSessionLossHeldTooLong = 2,
+    /// A remote call never came back.
+    KRWDuoSessionLossNoReturn = 3,
+};
+FOUNDATION_EXPORT KRWDuoSessionLoss krw_duo_general_session_loss(void);
 FOUNDATION_EXPORT pid_t krw_duo_general_session_pid(void);
 FOUNDATION_EXPORT uint64_t krw_duo_general_session_generation(void);
 FOUNDATION_EXPORT BOOL krw_duo_general_call_name(
     const char *name, const uint64_t * _Nullable args,
     uint64_t * _Nullable result, NSError **error);
+/// Lets SpringBoard's main run loop run for about milliseconds (at most 4000).
+/// NO when this device or session can't do that; the session goes on.
+FOUNDATION_EXPORT BOOL krw_duo_general_run_loop(unsigned milliseconds,
+                                                NSError **error);
+/// YES when the general session can let the target main run loop run and take
+/// it back between short slices. NO on the A15 target where a nested run loop
+/// does not refresh the watchdog (iPhone14,2 on 24A446).
+FOUNDATION_EXPORT BOOL krw_duo_general_pump_supported(void);
+/// While enabled, runs the target main run loop between commands instead of
+/// holding it. `sliceMs` is clamped to 5...200. Off by default, so one-shot
+/// tweak runs keep their existing hold/release behaviour.
+FOUNDATION_EXPORT void krw_duo_general_set_live_pump(BOOL enabled,
+                                                     unsigned sliceMs);
 FOUNDATION_EXPORT BOOL krw_duo_general_call_address(
     uint64_t address, const uint64_t * _Nullable args,
     uint64_t * _Nullable result, NSError **error);

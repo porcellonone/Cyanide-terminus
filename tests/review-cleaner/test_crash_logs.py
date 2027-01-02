@@ -31,7 +31,13 @@ assert "CYCleanerSectionLogs" in SOURCE
 assert "isCrashLogs" in SOURCE
 assert "cleaner_published_crash_logs" in SOURCE
 
-# Never default-select Crash Logs.
-assert "crashLogs.selected = NO" in SOURCE
+# Selected by itself only in System Cleanup (iOS 27), where it is the only row,
+# only when there is something to delete, and not after the user deselected it.
+assert "crashLogs.selected = cleaner_system_only() && logBytes > 0;" in SOURCE
+assert SOURCE.index("if (self.crashLogsDeselected) crashLogs.selected = NO;") < SOURCE.index("self.crashLogs = crashLogs;")
+assert "if (item.isCrashLogs) self.crashLogsDeselected = !item.selected;" in SOURCE
+# Deleting always asks first.
+clean = SOURCE[SOURCE.index("- (void)cleanSelected:(id)sender\n{"):]
+assert clean.index("Delete Crash Logs?") < clean.index("UIAlertActionStyleDestructive")
 
 print("cleaner crash-log contracts: PASS")

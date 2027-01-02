@@ -5,20 +5,26 @@
 
 #import "PackagesViewController.h"
 #import "CYIconBadge.h"
+#import "CYNotice.h"
+#import "LiveTweaksCard.h"
+#import "MainTabBarController.h"
 #import "PackageCatalog.h"
 #import "PackageDetailViewController.h"
 #import "PackageQueue.h"
 #import "../SettingsViewController.h"
 #import "../tweaks/RepoTweaks.h"
+#import "../Localization/CyanideLanguage.h"
 
 static NSString * const kPkgCellID    = @"PkgCell";
 static NSString * const kSearchCellID = @"SearchPkgCell";
 
 @interface PackagesViewController () <UISearchResultsUpdating>
 @property (nonatomic, copy) NSArray<Package *> *allPackagesSorted;
+@property (nonatomic, copy) NSArray<Package *> *installedPackages;   // also in the list of all
 @property (nonatomic, copy) NSArray<Package *> *searchResults;
 @property (nonatomic, copy) NSString *searchText;
 @property (nonatomic, strong) UISearchController *searchCtl;
+@property (nonatomic, strong) LiveTweaksCard *liveTweaks;
 @end
 
 @implementation PackagesViewController
@@ -28,8 +34,7 @@ static NSString * const kSearchCellID = @"SearchPkgCell";
     [super viewDidLoad];
     self.title = @"Packages";
     self.navigationItem.title = @"Packages";
-    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeAlways;
-    self.navigationController.navigationBar.prefersLargeTitles = YES;
+    CYUseTabTitle(self);
     self.searchText = @"";
 
     [self refreshCatalog];
@@ -44,6 +49,12 @@ static NSString * const kSearchCellID = @"SearchPkgCell";
     self.searchCtl.searchBar.placeholder = @"Search all tweaks";
     self.navigationItem.searchController = self.searchCtl;
     self.navigationItem.hidesSearchBarWhenScrolling = NO;
+
+    self.liveTweaks = [[LiveTweaksCard alloc] init];
+    if (@available(iOS 26.0, *)) self.liveTweaks.layer.cornerRadius = 26.0;   // like the sections below
+    __weak typeof(self) weakSelf = self;
+    self.liveTweaks.onChange = ^(LiveTweaksCard *card) { CYShowCard(weakSelf.tableView, card.hasTweaks ? card : nil); };
+    self.liveTweaks.onChange(self.liveTweaks);
 
     // Re-queue applied tweaks so they can be applied again without a respring.
     // Shown while any enabled tweak is applied and not already queued again,
@@ -76,6 +87,7 @@ static NSString * const kSearchCellID = @"SearchPkgCell";
     [super viewWillAppear:animated];
     [self refreshCatalog];
     [self.tableView reloadData];
+    [self.liveTweaks refresh];
     [self updateReapplyButtonVisibility];
 }
 
@@ -93,11 +105,10 @@ static NSString * const kSearchCellID = @"SearchPkgCell";
     if (settings_has_reappliable_tweaks()) {
         if (!self.navigationItem.rightBarButtonItem) {
             UIBarButtonItem *item =
-                [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"arrow.clockwise"]
+                [[UIBarButtonItem alloc] initWithTitle:@"Re-apply All"
                                                  style:UIBarButtonItemStylePlain
                                                 target:self
                                                 action:@selector(reapplyAppliedTweaks)];
-            item.accessibilityLabel = @"Re-apply tweaks";
             self.navigationItem.rightBarButtonItem = item;
         }
     } else {
@@ -108,9 +119,11 @@ static NSString * const kSearchCellID = @"SearchPkgCell";
 - (void)reapplyAppliedTweaks
 {
     settings_requeue_applied_tweaks_for_reapply();
-    // The applied set is now empty and the queue bar has repopulated, so the
-    // button is no longer needed — hide it.
+    // Everything is in the queue now, so there is nothing left for the button.
     [self updateReapplyButtonVisibility];
+    // Show what would run; it starts with Confirm.
+    if ([self.tabBarController isKindOfClass:MainTabBarController.class])
+        [(MainTabBarController *)self.tabBarController showQueueReview];
 }
 
 - (void)refreshCatalog
@@ -129,6 +142,8 @@ static NSString * const kSearchCellID = @"SearchPkgCell";
     self.allPackagesSorted = [visible sortedArrayUsingComparator:^NSComparisonResult(Package *a, Package *b) {
         return [a.name caseInsensitiveCompare:b.name];
     }];
+    self.installedPackages = [self.allPackagesSorted filteredArrayUsingPredicate:
+        [NSPredicate predicateWithBlock:^BOOL(Package *p, __unused NSDictionary *bindings) { return p.isInstalled; }]];
     [self rebuildSearchResults];
 }
 
@@ -153,6 +168,8 @@ static NSString * const kSearchCellID = @"SearchPkgCell";
     NSMutableArray *out = [NSMutableArray array];
     for (Package *p in self.allPackagesSorted) {
         if ([p.name rangeOfString:q options:opt].location != NSNotFound ||
+            [CyanideLocalized(p.name) rangeOfString:q options:opt].location != NSNotFound ||
+            [CyanideLocalized(p.shortDescription) rangeOfString:q options:opt].location != NSNotFound ||
             [p.shortDescription rangeOfString:q options:opt].location != NSNotFound ||
             [p.category rangeOfString:q options:opt].location != NSNotFound) {
             [out addObject:p];
@@ -165,19 +182,30 @@ static NSString * const kSearchCellID = @"SearchPkgCell";
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView
 {
-    return 1;
+    return ![self isSearchActive] && self.installedPackages.count > 0 ? 2 : 1;
+}
+
+// The installed ones first, if there are any, then all.
+- (BOOL)isInstalledSection:(NSInteger)section
+{
+    return section == 0 && [self numberOfSectionsInTableView:self.tableView] == 2;
+}
+
+- (NSArray<Package *> *)packagesInSection:(NSInteger)section
+{
+    if ([self isSearchActive]) return self.searchResults;
+    return [self isInstalledSection:section] ? self.installedPackages : self.allPackagesSorted;
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section
 {
-    if ([self isSearchActive]) return (NSInteger)self.searchResults.count;
-    return (NSInteger)self.allPackagesSorted.count;
+    return (NSInteger)[self packagesInSection:section].count;
 }
 
 - (UIView *)tableView:(UITableView *)tableView viewForHeaderInSection:(NSInteger)section
 {
     if ([self isSearchActive]) return nil;
-    return CYSectionHeaderView(@"All Packages");
+    return CYSectionHeaderView([self isInstalledSection:section] ? @"Installed" : @"All Packages");
 }
 
 - (CGFloat)tableView:(UITableView *)tableView heightForHeaderInSection:(NSInteger)section
@@ -188,9 +216,10 @@ static NSString * const kSearchCellID = @"SearchPkgCell";
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath
 {
-    Package *pkg = [self isSearchActive] ? self.searchResults[indexPath.row]
-                                         : self.allPackagesSorted[indexPath.row];
-    return [self packageCellForPackage:pkg colorIndex:(NSUInteger)indexPath.row tableView:tableView];
+    Package *pkg = [self packagesInSection:indexPath.section][indexPath.row];
+    // The same color in both sections.
+    NSUInteger color = [self isSearchActive] ? (NSUInteger)indexPath.row : [self.allPackagesSorted indexOfObjectIdenticalTo:pkg];
+    return [self packageCellForPackage:pkg colorIndex:color tableView:tableView];
 }
 
 - (UITableViewCell *)packageCellForPackage:(Package *)pkg colorIndex:(NSUInteger)colorIndex tableView:(UITableView *)tableView
@@ -209,23 +238,23 @@ static NSString * const kSearchCellID = @"SearchPkgCell";
     config.imageProperties.reservedLayoutSize = CGSizeMake(32.0, 32.0);
     config.imageProperties.maximumSize = CGSizeMake(32.0, 32.0);
     config.imageToTextPadding = 12.0;
-    config.text = pkg.name;
+    config.text = CyanideLocalized(pkg.name);
     config.textProperties.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightSemibold];
     if (disabledForInstall) config.textProperties.color = UIColor.secondaryLabelColor;
 
     if (unsupported && installed && pkg.shortDescription.length > 0) {
-        config.secondaryText = [NSString stringWithFormat:@"Installed, unsupported here · %@ · %@",
-                                pkg.installDisabledReason,
-                                pkg.shortDescription];
+        config.secondaryText = [NSString stringWithFormat:CyanideLocalized(@"Installed, unsupported here · %@ · %@"),
+                                CyanideLocalized(pkg.installDisabledReason),
+                                CyanideLocalized(pkg.shortDescription)];
     } else if (unsupported && installed) {
-        config.secondaryText = [NSString stringWithFormat:@"Installed, unsupported here · %@",
-                                pkg.installDisabledReason];
+        config.secondaryText = [NSString stringWithFormat:CyanideLocalized(@"Installed, unsupported here · %@"),
+                                CyanideLocalized(pkg.installDisabledReason)];
     } else if (unsupported && pkg.shortDescription.length > 0) {
-        config.secondaryText = [NSString stringWithFormat:@"%@ · %@", pkg.installDisabledReason, pkg.shortDescription];
+        config.secondaryText = [NSString stringWithFormat:@"%@ · %@", CyanideLocalized(pkg.installDisabledReason), CyanideLocalized(pkg.shortDescription)];
     } else if (unsupported) {
-        config.secondaryText = pkg.installDisabledReason;
+        config.secondaryText = CyanideLocalized(pkg.installDisabledReason);
     } else {
-        config.secondaryText = pkg.shortDescription;
+        config.secondaryText = CyanideLocalized(pkg.shortDescription);
     }
     config.secondaryTextProperties.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightRegular];
     config.secondaryTextProperties.color = unsupported
@@ -283,8 +312,7 @@ static NSString * const kSearchCellID = @"SearchPkgCell";
 {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
 
-    Package *pkg = [self isSearchActive] ? self.searchResults[indexPath.row]
-                                         : self.allPackagesSorted[indexPath.row];
+    Package *pkg = [self packagesInSection:indexPath.section][indexPath.row];
     PackageDetailViewController *detail = [[PackageDetailViewController alloc] initWithPackage:pkg];
     [self.navigationController pushViewController:detail animated:YES];
 }

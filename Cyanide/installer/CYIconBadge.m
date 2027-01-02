@@ -15,23 +15,42 @@ UIImage *CYIconBadgeCached(NSString *style, NSString *sfSymbol, UIColor *color, 
         cache.countLimit = 256;
     });
 
-    // A system colour is dynamic and the bitmap bakes in whatever it resolves
-    // to right now, so the key carries the resolved components (light and dark
-    // get separate entries) and the screen scale.
+    // A system colour is dynamic and a bitmap bakes in what it resolves to, so
+    // there is one for light and one for dark, and UIKit switches between them
+    // when the page changes under its cells. The key carries both colours and
+    // the screen scale.
     UITraitCollection *traits = UITraitCollection.currentTraitCollection;
-    CGColorRef cg = [color resolvedColorWithTraitCollection:traits].CGColor;
-    NSMutableString *key = [NSMutableString stringWithFormat:@"%@|%@|%.2f|%.1f|%d",
-                            style, sfSymbol ?: @"", size, traits.displayScale,
-                            (int)CGColorSpaceGetModel(CGColorGetColorSpace(cg))];
-    const CGFloat *components = CGColorGetComponents(cg);
-    size_t count = CGColorGetNumberOfComponents(cg);
-    for (size_t i = 0; components && i < count; i++) [key appendFormat:@"|%.4f", components[i]];
+    UITraitCollection *(^inStyle)(UIUserInterfaceStyle) = ^(UIUserInterfaceStyle userStyle) {
+        return [UITraitCollection traitCollectionWithTraitsFromCollections:
+            @[traits, [UITraitCollection traitCollectionWithUserInterfaceStyle:userStyle]]];
+    };
+    UITraitCollection *light = inStyle(UIUserInterfaceStyleLight), *dark = inStyle(UIUserInterfaceStyleDark);
+    NSMutableString *key = [NSMutableString stringWithFormat:@"%@|%@|%.2f|%.1f",
+                            style, sfSymbol ?: @"", size, traits.displayScale];
+    for (UITraitCollection *look in @[light, dark]) {
+        CGColorRef cg = [color resolvedColorWithTraitCollection:look].CGColor;
+        [key appendFormat:@"|%d", (int)CGColorSpaceGetModel(CGColorGetColorSpace(cg))];
+        const CGFloat *components = CGColorGetComponents(cg);
+        size_t count = CGColorGetNumberOfComponents(cg);
+        for (size_t i = 0; components && i < count; i++) [key appendFormat:@"|%.4f", components[i]];
+    }
 
     UIImage *image = [cache objectForKey:key];
-    if (image) return image;
-    image = render();
-    if (image) [cache setObject:image forKey:key];
-    return image;
+    if (!image) {
+        UIImageAsset *asset = [UIImageAsset new];
+        for (UITraitCollection *look in @[light, dark]) {
+            __block UIImage *drawn = nil;
+            [look performAsCurrentTraitCollection:^{ drawn = render(); }];
+            if (!drawn) return nil;
+            [asset registerImage:drawn withTraitCollection:
+                [UITraitCollection traitCollectionWithTraitsFromCollections:@[
+                    [UITraitCollection traitCollectionWithUserInterfaceStyle:look.userInterfaceStyle],
+                    [UITraitCollection traitCollectionWithDisplayScale:drawn.scale]]]];
+        }
+        image = [asset imageWithTraitCollection:light];
+        [cache setObject:image forKey:key];
+    }
+    return [image.imageAsset imageWithTraitCollection:traits] ?: image;
 }
 
 UIImage *CYIconBadgeImage(NSString *sfSymbol, UIColor *color, CGFloat size)
@@ -92,13 +111,63 @@ UIView *CYSectionHeaderView(NSString *title)
     [container addSubview:lbl];
 
     [NSLayoutConstraint activateConstraints:@[
-        [lbl.leadingAnchor  constraintEqualToAnchor:container.leadingAnchor constant:20.0],
-        [lbl.trailingAnchor constraintLessThanOrEqualToAnchor:container.trailingAnchor constant:-20.0],
+        [lbl.leadingAnchor  constraintEqualToAnchor:container.safeAreaLayoutGuide.leadingAnchor constant:20.0],
+        [lbl.trailingAnchor constraintLessThanOrEqualToAnchor:container.safeAreaLayoutGuide.trailingAnchor constant:-20.0],
         [lbl.topAnchor      constraintEqualToAnchor:container.topAnchor constant:16.0],
         [lbl.bottomAnchor   constraintEqualToAnchor:container.bottomAnchor constant:-6.0],
     ]];
 
     return container;
+}
+
+const CGFloat kCYMainButtonHeight = 50.0;
+
+UIColor *CYMainButtonTextColor(void)
+{
+    return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
+        return traits.userInterfaceStyle == UIUserInterfaceStyleDark ? UIColor.blackColor : UIColor.whiteColor;
+    }];
+}
+
+UIButtonConfiguration *CYMainButtonConfiguration(NSString *title, BOOL floating)
+{
+    UIButtonConfiguration *config = [UIButtonConfiguration filledButtonConfiguration];
+    if (@available(iOS 26.0, *)) if (floating) config = [UIButtonConfiguration prominentGlassButtonConfiguration];
+    config.title = title;
+    config.baseForegroundColor = CYMainButtonTextColor();
+    config.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+    config.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey, id> *(NSDictionary<NSAttributedStringKey, id> *incoming) {
+        NSMutableDictionary *attrs = [incoming mutableCopy];
+        attrs[NSFontAttributeName] = [UIFont systemFontOfSize:17.0 weight:UIFontWeightSemibold];
+        return attrs;
+    };
+    return config;
+}
+
+
+void CYFadeToChanges(UIView *view, void (NS_NOESCAPE ^changes)(void), void (^completion)(void))
+{
+    UIView *picture = [view snapshotViewAfterScreenUpdates:NO];
+    [UIView performWithoutAnimation:^{
+        changes();
+        [view layoutIfNeeded];
+        picture.frame = view.bounds;
+        if (picture) [view addSubview:picture];
+    }];
+    [UIView animateWithDuration:0.3 animations:^{ picture.alpha = 0.0; } completion:^(BOOL finished) {
+        [picture removeFromSuperview];
+        if (completion) completion();
+    }];
+}
+
+void CYUseTabTitle(UIViewController *screen)
+{
+    screen.navigationController.navigationBar.prefersLargeTitles = YES;
+    if (@available(iOS 17.0, *)) {
+        screen.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeInline;
+    } else {
+        screen.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeAlways;
+    }
 }
 
 @implementation CYNavigationBar {
@@ -133,6 +202,47 @@ static const CGFloat kCYRootLeading = 20.0;
     NSDirectionalEdgeInsets cur = self.directionalLayoutMargins;
     if (fabs(cur.leading - target.leading) > 0.5 || fabs(cur.trailing - target.trailing) > 0.5) {
         self.directionalLayoutMargins = target;
+    }
+}
+
+@end
+
+UIScrollView *CYMainScrollView(UIViewController *screen)
+{
+    UIView *content = [screen contentScrollViewForEdge:NSDirectionalRectEdgeTop] ?: screen.viewIfLoaded;
+    if (!content || [content isKindOfClass:UIScrollView.class]) return (UIScrollView *)content;
+    for (UIView *view in content.subviews)
+        if ([view isKindOfClass:UIScrollView.class]) return (UIScrollView *)view;
+    return nil;
+}
+
+@implementation CYNavigationController
+
+- (instancetype)init
+{
+    return [super initWithNavigationBarClass:CYNavigationBar.class toolbarClass:nil];
+}
+
+- (instancetype)initWithRootViewController:(UIViewController *)root
+{
+    if ((self = [super initWithNavigationBarClass:CYNavigationBar.class toolbarClass:nil])) {
+        self.viewControllers = @[root];
+    }
+    return self;
+}
+
+// The title of a pushed screen is in the row of its back button, on every one.
+- (void)pushViewController:(UIViewController *)screen animated:(BOOL)animated
+{
+    if (self.viewControllers.count > 0) screen.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
+    [super pushViewController:screen animated:animated];
+}
+
+- (void)viewWillLayoutSubviews
+{
+    [super viewWillLayoutSubviews];
+    if (@available(iOS 26.0, *)) {
+        CYMainScrollView(self.topViewController).topEdgeEffect.style = UIScrollEdgeEffectStyle.softStyle;
     }
 }
 

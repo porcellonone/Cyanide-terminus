@@ -5,7 +5,10 @@
 
 #import "PlistEditorViewController.h"
 #import "FileBrowserViewController.h"
+#import "Localization/CyanideLanguage.h"
 #import "installer/MainTabBarController.h"
+#include <errno.h>
+#include <stdlib.h>
 
 #pragma mark - Types
 
@@ -98,8 +101,12 @@ static NSString *pl_summary(id v)
             return [NSString stringWithFormat:@"%lu item%@", (unsigned long)n, n == 1 ? @"" : @"s"];
         }
         case PLTypeString: {
-            NSString *s = [(NSString *)v stringByReplacingOccurrencesOfString:@"\n" withString:@" "];
-            return s.length > 80 ? [[s substringToIndex:80] stringByAppendingString:@"…"] : s;
+            NSString *s = v;
+            if (s.length > 80) {
+                NSRange prefix = [s rangeOfComposedCharacterSequencesForRange:NSMakeRange(0, 80)];
+                s = [[s substringWithRange:prefix] stringByAppendingString:@"…"];
+            }
+            return [s stringByReplacingOccurrencesOfString:@"\n" withString:@" "];
         }
         case PLTypeInteger: return [(NSNumber *)v stringValue];
         case PLTypeReal:    return [NSString stringWithFormat:@"%.17g", [(NSNumber *)v doubleValue]];
@@ -133,6 +140,19 @@ static id pl_default_value(PLType t)
     return @"";
 }
 
+// NSScanner accepts overflow and silently returns the nearest signed limit.
+static NSNumber *pl_integer(NSString *text)
+{
+    const char *start = text.UTF8String;
+    if (!start || !*start) return nil;
+    char *end = NULL;
+    errno = 0;
+    long long value = strtoll(start, &end, 10);
+    if (errno == ERANGE || end == start ||
+        (NSUInteger)(end - start) != [text lengthOfBytesUsingEncoding:NSUTF8StringEncoding]) return nil;
+    return @(value);
+}
+
 // Best-effort conversion when the type of a value is changed.
 static id pl_convert(id v, PLType to)
 {
@@ -148,7 +168,14 @@ static id pl_convert(id v, PLType to)
             if ([v isKindOfClass:NSNumber.class]) return from == PLTypeBoolean ? ([v boolValue] ? @"YES" : @"NO") : asString;
             if (from == PLTypeDate) return [pl_date_formatter() stringFromDate:v];
             break;
-        case PLTypeInteger: if (asString) return @((long long)asString.longLongValue); break;
+        case PLTypeInteger:
+            if (from == PLTypeReal) {
+                double d = [v doubleValue];
+                if (!(d >= -0x1p63 && d < 0x1p63)) return nil;
+                return @((long long)d);
+            }
+            if (asString) return pl_integer([asString stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet]);
+            break;
         case PLTypeReal:    if (asString) return @(asString.doubleValue); break;
         case PLTypeBoolean:
             if ([v isKindOfClass:NSNumber.class]) return @([v boolValue]);
@@ -191,6 +218,11 @@ static const NSUInteger kPLMaxDataEditBytes = 64 * 1024;
                                                          format:&fmt
                                                           error:&err];
     if (!root) { if (message) *message = err.localizedDescription ?: @"Not a property list."; return NO; }
+    // Open and Revert must enforce the same contract before replacing any state.
+    if (!pl_is_container(root)) {
+        if (message) *message = @"This plist contains a single value. Open it in the text viewer.";
+        return NO;
+    }
     self.root = root;
     self.format = fmt;
     self.original = data;
@@ -254,7 +286,6 @@ static const NSUInteger kPLMaxDataEditBytes = 64 * 1024;
 {
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.systemBackgroundColor;
-    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
     PLType t = pl_type_of(self.value);
     UILayoutGuide *g = self.view.safeAreaLayoutGuide;
     // Large Data: show (and allow editing of) at most 64 KB as hex. Building
@@ -262,6 +293,8 @@ static const NSUInteger kPLMaxDataEditBytes = 64 * 1024;
     BOOL bigData = t == PLTypeData && [(NSData *)self.value length] > kPLMaxDataEditBytes;
     if (bigData) self.editable = NO;
     if (t == PLTypeOpaque) self.editable = NO;
+    // Preserve unsigned integer values beyond the signed editor's range.
+    if (t == PLTypeInteger && !pl_integer([self.value stringValue])) self.editable = NO;
 
     if (t == PLTypeDate) {
         self.datePicker = [UIDatePicker new];
@@ -287,7 +320,7 @@ static const NSUInteger kPLMaxDataEditBytes = 64 * 1024;
         self.textView.smartDashesType = UITextSmartDashesTypeNo;
         if (t == PLTypeInteger || t == PLTypeReal) self.textView.keyboardType = UIKeyboardTypeNumbersAndPunctuation;
         self.textView.text = t == PLTypeData
-                           ? (bigData ? [NSString stringWithFormat:@"%@\n\n… first %lu of %lu bytes shown; too large to edit here.",
+                           ? (bigData ? [NSString stringWithFormat:CyanideLocalized(@"%@\n\n… first %lu of %lu bytes shown; too large to edit here."),
                                          pl_hex(self.value, kPLMaxDataEditBytes),
                                          (unsigned long)kPLMaxDataEditBytes, (unsigned long)[(NSData *)self.value length]]
                                       : pl_hex(self.value, NSUIntegerMax))
@@ -295,7 +328,7 @@ static const NSUInteger kPLMaxDataEditBytes = 64 * 1024;
         self.textView.translatesAutoresizingMaskIntoConstraints = NO;
         [self.view addSubview:self.textView];
         [NSLayoutConstraint activateConstraints:@[
-            [self.textView.topAnchor constraintEqualToAnchor:g.topAnchor],
+            [self.textView.topAnchor constraintEqualToAnchor:self.view.topAnchor],
             [self.textView.bottomAnchor constraintEqualToAnchor:self.view.keyboardLayoutGuide.topAnchor],
             [self.textView.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:8],
             [self.textView.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-8],
@@ -324,10 +357,8 @@ static const NSUInteger kPLMaxDataEditBytes = 64 * 1024;
             if (!result) error = @"Enter the bytes as hex pairs, for example \"0a ff 10\".";
             break;
         case PLTypeInteger: {
-            NSScanner *sc = [NSScanner scannerWithString:trimmed];
-            long long v;
-            if ([sc scanLongLong:&v] && sc.isAtEnd) result = @(v);
-            else error = @"Enter a whole number.";
+            result = pl_integer(trimmed);
+            if (!result) error = @"Enter a whole number between −9223372036854775808 and 9223372036854775807.";
             break;
         }
         case PLTypeReal: {
@@ -359,6 +390,7 @@ static const NSUInteger kPLMaxDataEditBytes = 64 * 1024;
 @property (nonatomic, strong) PLDocument *doc;
 @property (nonatomic, strong) id container;            // NSMutableDictionary / NSMutableArray
 @property (nonatomic, assign) BOOL isRoot;
+@property (nonatomic, copy) NSArray *unfilteredRows;
 @property (nonatomic, strong) NSArray *rows;           // dict keys (sorted) or array indexes
 @property (nonatomic, copy) NSString *filter;
 @property (nonatomic, assign) BOOL saving;   // save/revert running off-main
@@ -371,7 +403,7 @@ static const NSUInteger kPLMaxDataEditBytes = 64 * 1024;
     PLDocument *doc = [PLDocument new];
     doc.path = path;
     // A root that is a plain value (rare) is left to the text viewer.
-    if (![doc loadWithError:NULL] || !pl_is_container(doc.root)) return nil;
+    if (![doc loadWithError:NULL]) return nil;
     return doc;
 }
 
@@ -381,7 +413,7 @@ static const NSUInteger kPLMaxDataEditBytes = 64 * 1024;
     PLDocument *doc = [PLDocument new];
     doc.path = path;
     doc.readOnly = YES;
-    if (![doc parseData:data error:NULL] || !pl_is_container(doc.root)) return nil;
+    if (![doc parseData:data error:NULL]) return nil;
     return doc;
 }
 
@@ -391,7 +423,7 @@ static const NSUInteger kPLMaxDataEditBytes = 64 * 1024;
     if (![doc isKindOfClass:PLDocument.class]) return nil;
     PlistEditorViewController *vc = [[self alloc] initWithDocument:doc container:doc.root];
     vc.isRoot = YES;
-    vc.title = doc.path.lastPathComponent;
+    CyanideDisplayVerbatim(^{ vc.title = doc.path.lastPathComponent; });
     return vc;
 }
 
@@ -411,12 +443,11 @@ static const NSUInteger kPLMaxDataEditBytes = 64 * 1024;
 - (void)viewDidLoad
 {
     [super viewDidLoad];
-    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeAlways;
     if (self.isRoot) {
         NSString *fmt = self.doc.format == NSPropertyListBinaryFormat_v1_0 ? @"binary"
                       : self.doc.format == NSPropertyListXMLFormat_v1_0 ? @"XML" : @"OpenStep";
-        self.navigationItem.prompt = [NSString stringWithFormat:@"%@ (%@ plist%@)", self.doc.path, fmt,
-                                      self.doc.readOnly ? @", read as root" : @""];
+        self.navigationItem.prompt = [NSString stringWithFormat:CyanideLocalized(@"%@ (%@ plist%@)"), self.doc.path, fmt,
+                                      self.doc.readOnly ? CyanideLocalized(@", read as root") : @""];
     }
     UISearchController *sc = [[UISearchController alloc] initWithSearchResultsController:nil];
     sc.searchResultsUpdater = self;
@@ -449,18 +480,22 @@ static const NSUInteger kPLMaxDataEditBytes = 64 * 1024;
     filebrowser_cancel_shares_for_presenter(self);
 }
 
+// Row identifiers change only on insertion, deletion, rename or document replacement.
+- (NSArray *)buildRowIdentifiers
+{
+    if (self.isDict) {
+        return [[(NSDictionary *)self.container allKeys] sortedArrayUsingSelector:@selector(localizedStandardCompare:)];
+    }
+    NSUInteger count = [(NSArray *)self.container count];
+    NSMutableArray *idx = [NSMutableArray arrayWithCapacity:count];
+    for (NSUInteger i = 0; i < count; i++) [idx addObject:@(i)];
+    return idx;
+}
+
 - (void)reloadRows
 {
-    NSArray *rows;
-    if (self.isDict) {
-        rows = [[(NSDictionary *)self.container allKeys] sortedArrayUsingComparator:^NSComparisonResult(id a, id b) {
-            return [[a description] localizedStandardCompare:[b description]];
-        }];
-    } else {
-        NSMutableArray *idx = [NSMutableArray array];
-        for (NSUInteger i = 0; i < [(NSArray *)self.container count]; i++) [idx addObject:@(i)];
-        rows = idx;
-    }
+    if (!self.unfilteredRows) self.unfilteredRows = [self buildRowIdentifiers];
+    NSArray *rows = self.unfilteredRows;
     NSString *q = [self.filter stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
     if (q.length) {
         rows = [rows filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(id row, NSDictionary *b) {
@@ -480,7 +515,7 @@ static const NSUInteger kPLMaxDataEditBytes = 64 * 1024;
 
 - (NSString *)labelForRow:(id)row
 {
-    return self.isDict ? [row description] : [NSString stringWithFormat:@"Item %@", row];
+    return self.isDict ? [row description] : [NSString stringWithFormat:CyanideLocalized(@"Item %@"), row];
 }
 
 // Every model mutation goes through here (or checks it first): a value
@@ -573,8 +608,8 @@ static const NSUInteger kPLMaxDataEditBytes = 64 * 1024;
     self.navigationItem.rightBarButtonItems = items;
     // At the root, unsaved changes need an explicit Save or Revert: leaving
     // would otherwise silently drop them.
+    self.navigationItem.hidesBackButton = self.saving || (self.isRoot && self.doc.dirty);
     if (self.isRoot) {
-        self.navigationItem.hidesBackButton = self.doc.dirty;
         self.navigationItem.leftBarButtonItem = self.doc.dirty
             ? [[UIBarButtonItem alloc] initWithTitle:@"Revert" style:UIBarButtonItemStylePlain
                                               target:self action:@selector(confirmRevert)]
@@ -657,7 +692,6 @@ static const NSUInteger kPLMaxDataEditBytes = 64 * 1024;
     [self updateBarButtons];
     for (UIBarButtonItem *item in self.navigationItem.rightBarButtonItems) item.enabled = !busy;
     self.navigationItem.leftBarButtonItem.enabled = !busy;
-    if (busy) self.navigationItem.hidesBackButton = YES;
 }
 
 - (void)confirmRevert
@@ -681,7 +715,7 @@ static const NSUInteger kPLMaxDataEditBytes = 64 * 1024;
                 [self setBusy:NO];
                 if (!ok) {
                     // Keep the edits rather than pretend they were discarded.
-                    [self showMessage:[NSString stringWithFormat:@"%@ Your changes are kept.", message ?: @""]
+                    [self showMessage:[NSString stringWithFormat:CyanideLocalized(@"%@ Your changes are kept."), CyanideLocalized(message) ?: @""]
                                 title:@"Couldn't Revert"];
                     return;
                 }
@@ -705,6 +739,7 @@ static const NSUInteger kPLMaxDataEditBytes = 64 * 1024;
                     }
                 }
                 first.container = doc.root;
+                first.unfilteredRows = nil;
                 [first.tableView setEditing:NO animated:NO];
                 [first reloadRows];
                 [first updateBarButtons];
@@ -756,10 +791,12 @@ static const NSUInteger kPLMaxDataEditBytes = 64 * 1024;
         [self promptForKey:@"New Key" initial:@"" then:^(NSString *key) {
             if (![self ensureWritable]) return;
             self.container[key] = value;
+            self.unfilteredRows = nil;
             [self markDirty];
         }];
     } else {
         [(NSMutableArray *)self.container addObject:value];
+        self.unfilteredRows = nil;
         [self markDirty];
     }
 }
@@ -769,6 +806,7 @@ static const NSUInteger kPLMaxDataEditBytes = 64 * 1024;
     if (![self ensureWritable]) return;
     if (self.isDict) [(NSMutableDictionary *)self.container removeObjectForKey:row];
     else [(NSMutableArray *)self.container removeObjectAtIndex:[row unsignedIntegerValue]];
+    self.unfilteredRows = nil;
     [self markDirty];
 }
 
@@ -780,6 +818,7 @@ static const NSUInteger kPLMaxDataEditBytes = 64 * 1024;
         id v = self.container[row];
         [(NSMutableDictionary *)self.container removeObjectForKey:row];
         self.container[key] = v;
+        self.unfilteredRows = nil;
         [self markDirty];
     }];
 }
@@ -792,7 +831,12 @@ static const NSUInteger kPLMaxDataEditBytes = 64 * 1024;
     for (NSInteger t = 0; t < (NSInteger)names.count; t++) {
         UIAction *a = [UIAction actionWithTitle:names[t] image:nil identifier:nil handler:^(UIAction *x) {
             if ((PLType)t == current) return;
-            [self setValue:pl_convert([self valueForRow:row], (PLType)t) forRow:row];
+            id converted = pl_convert([self valueForRow:row], (PLType)t);
+            if (!converted) {
+                [self showMessage:@"The value is not a signed 64-bit integer." title:@"Not Changed"];
+                return;
+            }
+            [self setValue:converted forRow:row];
         }];
         if ((PLType)t == current) a.state = UIMenuElementStateOn;
         [actions addObject:a];
@@ -828,7 +872,7 @@ static const NSUInteger kPLMaxDataEditBytes = 64 * 1024;
     id row = self.rows[indexPath.row];
     id value = [self valueForRow:row];
     PLType t = pl_type_of(value);
-    cell.textLabel.text = [self labelForRow:row];
+    CyanideDisplayVerbatim(^{ cell.textLabel.text = [self labelForRow:row]; });
     cell.textLabel.textColor = UIColor.labelColor;
     cell.detailTextLabel.text = [NSString stringWithFormat:@"%@ · %@", pl_type_name(t), pl_summary(value)];
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
@@ -863,12 +907,12 @@ static const NSUInteger kPLMaxDataEditBytes = 64 * 1024;
     if (t == PLTypeBoolean) return;
     if (pl_is_container(value)) {
         PlistEditorViewController *child = [[PlistEditorViewController alloc] initWithDocument:self.doc container:value];
-        child.title = [self labelForRow:row];
+        CyanideDisplayVerbatim(^{ child.title = [self labelForRow:row]; });
         [self.navigationController pushViewController:child animated:YES];
         return;
     }
     PLValueViewController *vc = [PLValueViewController new];
-    vc.title = [self labelForRow:row];
+    CyanideDisplayVerbatim(^{ vc.title = [self labelForRow:row]; });
     vc.value = value;
     vc.editable = self.writable;
     __weak typeof(self) weakSelf = self;
@@ -882,7 +926,7 @@ static const NSUInteger kPLMaxDataEditBytes = 64 * 1024;
     if (!self.writable || !self.rows.count) return nil;
     id row = self.rows[indexPath.row];
     UIContextualAction *del = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive
-                                                                      title:@"Delete"
+                                                                      title:CyanideLocalized(@"Delete")
                                                                     handler:^(UIContextualAction *a, UIView *v, void (^done)(BOOL)) {
         [self deleteRow:row];
         done(YES);
@@ -928,7 +972,9 @@ static const NSUInteger kPLMaxDataEditBytes = 64 * 1024;
                                            options:UIMenuOptionsDisplayInline children:edit]];
         }
         (void)value;
-        return [UIMenu menuWithTitle:[self labelForRow:row] children:items];
+        __block UIMenu *menu;
+        CyanideDisplayVerbatim(^{ menu = [UIMenu menuWithTitle:[self labelForRow:row] children:items]; });
+        return menu;
     }];
 }
 

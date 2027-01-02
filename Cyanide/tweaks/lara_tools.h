@@ -61,15 +61,18 @@ NSArray<NSDictionary *> *lara_jit_candidate_apps(void);
 // @{ name, bundleID, path, (icon), marked: @1 counted / @0 not / @-1 unknown }.
 // Needs filesystem access; blocking.
 extern const char *const kLaraFreeProfileXattr;
-NSArray<NSDictionary *> *lara_sideloaded_apps(void);
+// Returns nil and sets *errorOut when the app-container folder could not be
+// read; an empty array means the folder was read and held no sideloaded apps.
+NSArray<NSDictionary *> *lara_sideloaded_apps(NSString * _Nullable * _Nullable errorOut);
 
 // Wallet card art (cosmetic). Cards under /var/mobile/Library/Passes/Cards,
 // each: @{ name, dir, imagePath, hasBackup: @YES/@NO, (preview: UIImage) }.
 // Needs filesystem access (sandbox lifted; the folder belongs to mobile).
-NSArray<NSDictionary *> *lara_wallet_cards(void);
+// Returns nil and sets *errorOut when the Cards folder could not be read;
+// an empty array means it was read and held no cards.
+NSArray<NSDictionary *> *lara_wallet_cards(NSString * _Nullable * _Nullable errorOut);
 // PNG data for the card, scaled to the original image's pixel size. The
 // original is backed up once (.backup next to it); Wallet's cached rendering
 // is removed. Respring (or reopen Wallet) to see it.
 BOOL lara_wallet_card_set_image(NSDictionary *card, NSData *png, NSString **errorOut);
 BOOL lara_wallet_card_restore(NSDictionary *card, NSString **errorOut);
-

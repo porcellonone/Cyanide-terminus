@@ -85,12 +85,110 @@
 	</array>
 	<key>strings</key>
 	<dict>
+		<key>Apply Again</key>
+		<string>Réappliquer</string>
+		<key>Re-apply All</key>
+		<string>Tout réappliquer</string>
+		<key>Re-apply Pending</key>
+		<string>Réapplication en attente</string>
+		<key>RE-APPLY PENDING</key>
+		<string>RÉAPPLICATION EN ATTENTE</string>
+		<key>Active; will be applied again</key>
+		<string>Actif ; sera réappliqué</string>
+		<key>Active</key>
+		<string>Actif</string>
+		<key>Already active, so Confirm leaves them alone. To apply them again too, tap Re-apply All in Packages.</key>
+		<string>Déjà actifs : Confirmer n’y touche pas. Pour les réappliquer aussi, touchez Tout réappliquer dans Paquets.</string>
+		<key>Crash logs and app caches</key>
+		<string>Journaux de plantage et caches des apps</string>
+		<key>Delete crash logs</key>
+		<string>Supprimer les journaux de plantage</string>
+		<key>Inspect processes without kernel access</key>
+		<string>Inspecter les processus sans accès au noyau</string>
 		<key>Invalid request.</key>
 		<string>Demande non valide.</string>
 		<key>Another Location Services request came first.</key>
 		<string>Une autre demande pour les services de localisation est arrivée avant.</string>
 		<key>A newer Location Services request replaced this one.</key>
 		<string>Une demande plus récente pour les services de localisation a remplacé celle-ci.</string>
+		<key>Crash logs can only be read with kernel access. Tap here to run Terminus.</key>
+		<string>Les journaux de plantage ne peuvent être lus qu’avec l’accès au noyau. Touchez ici pour exécuter Terminus.</string>
+		<key>Connecting to SpringBoard. This can take about a minute. Keep Cyanide open.</key>
+		<string>Connexion à SpringBoard. Cela peut prendre environ une minute. Gardez Cyanide ouvert.</string>
+		<key>Reading the current value…</key>
+		<string>Lecture de la valeur actuelle…</string>
+		<key>Allow Updates Again</key>
+		<string>Autoriser à nouveau les mises à jour</string>
+		<key>Block Updates</key>
+		<string>Bloquer les mises à jour</string>
+		<key>Updates are allowed again. Restart the device to finish.</key>
+		<string>Les mises à jour sont à nouveau autorisées. Redémarrez l’appareil pour terminer.</string>
+		<key>Updates are blocked after a restart. An update message that is already shown can stay.</key>
+		<string>Les mises à jour seront bloquées après un redémarrage. Un message de mise à jour déjà affiché peut rester.</string>
+		<key>Updates are blocked. This works from the next restart on.</key>
+		<string>Les mises à jour sont bloquées. Le blocage prend effet au prochain redémarrage.</string>
+		<key>Updates are not blocked.</key>
+		<string>Les mises à jour ne sont pas bloquées.</string>
+		<key>This isn't supported on the iPhone 11 family and iPhone SE (2nd generation) on iOS 27 yet. Nothing was changed.</key>
+		<string>Ceci n’est pas encore pris en charge sur la gamme iPhone 11 et l’iPhone SE (2e génération) sous iOS 27. Rien n’a été modifié.</string>
+		<key>The file could not be read.</key>
+		<string>Le fichier n’a pas pu être lu.</string>
+		<key>Parallax</key>
+		<string>Parallaxe</string>
+		<key>AirDrop for Everyone</key>
+		<string>AirDrop pour tous</string>
+		<key>Liquid Glass</key>
+		<string>Liquid Glass</string>
+		<key>Turn Off Parallax</key>
+		<string>Désactiver la parallaxe</string>
+		<key>Restore Parallax</key>
+		<string>Rétablir la parallaxe</string>
+		<key>Remove the 10-Minute Limit</key>
+		<string>Supprimer la limite de 10 minutes</string>
+		<key>Restore the 10-Minute Limit</key>
+		<string>Rétablir la limite de 10 minutes</string>
+		<key>Remove Dock Highlight</key>
+		<string>Supprimer le reflet du Dock</string>
+		<key>Remove Folder Highlights</key>
+		<string>Supprimer les reflets des dossiers</string>
+		<key>Remove Widget Highlights</key>
+		<string>Supprimer les reflets des widgets</string>
+		<key>Remove Glass Shadows</key>
+		<string>Supprimer les ombres du verre</string>
+		<key>Dock Without Glass</key>
+		<string>Dock sans verre</string>
+		<key>Lock Screen Without Glass</key>
+		<string>Écran verrouillé sans verre</string>
+		<key>Apply Glass Settings</key>
+		<string>Appliquer les réglages du verre</string>
+		<key>Restore All Glass</key>
+		<string>Rétablir tout le verre</string>
+		<key>Parallax is turned off. Respring now to apply?</key>
+		<string>La parallaxe est désactivée. Faire un respring maintenant pour l’appliquer ?</string>
+		<key>Parallax is back to normal. Respring now to apply?</key>
+		<string>La parallaxe est revenue à la normale. Faire un respring maintenant pour l’appliquer ?</string>
+		<key>Parallax is turned off.</key>
+		<string>La parallaxe est désactivée.</string>
+		<key>Parallax is on.</key>
+		<string>La parallaxe est activée.</string>
+		<key>The 10-minute limit is removed. Now choose Everyone in the AirDrop settings.</key>
+		<string>La limite de 10 minutes est supprimée. Choisissez maintenant « Tout le monde » dans les réglages AirDrop.</string>
+		<key>The 10-minute limit is back. Check who can send to you in the AirDrop settings.</key>
+		<string>La limite de 10 minutes est rétablie. Vérifiez qui peut vous envoyer des fichiers dans les réglages AirDrop.</string>
+		<key>The 10-minute limit is removed.</key>
+		<string>La limite de 10 minutes est supprimée.</string>
+		<key>The 10-minute limit is active.</key>
+		<string>La limite de 10 minutes est active.</string>
+		<key>The glass settings are saved. Respring now to apply?</key>
+		<string>Les réglages du verre sont enregistrés. Faire un respring maintenant pour les appliquer ?</string>
+		<key>The glass is back to normal. Respring now to apply?</key>
+		<string>Le verre est revenu à la normale. Faire un respring maintenant pour l’appliquer ?</string>
+		<key>The switches now show the saved settings.</key>
+		<string>Les interrupteurs affichent maintenant les réglages enregistrés.</string>
+		<key>Root Access needs kernel access. Pull down to start a run.</key>
+		<string>L’accès root nécessite l’accès au noyau. Tirez vers le bas pour lancer l’exécution.</string>
+		<key>System Cleanup</key>
+		<string>Nettoyage du système</string>
 		<key>The Location Services request was superseded before it finished.</key>
 		<string>La demande pour les services de localisation a été remplacée avant d’être terminée.</string>
 		<key>The Location Services retry was superseded before it finished.</key>
@@ -109,14 +207,6 @@
 		<string>Limite de 3 apps</string>
 		<key>@_kolbicz</key>
 		<string>@_kolbicz</string>
-		<key>A18 bounded search</key>
-		<string>Recherche bornée A18</string>
-		<key>A18 exploit path</key>
-		<string>Chemin d'exploit A18</string>
-		<key>A18 interleaved search</key>
-		<string>Recherche entrelacée A18</string>
-		<key>A18 memory shaping</key>
-		<string>Façonnage mémoire A18</string>
 		<key>About</key>
 		<string>À propos</string>
 		<key>Access</key>
@@ -173,8 +263,10 @@
 		<string>Appliquer les modifications ?</string>
 		<key>Apply Installer changes right away</key>
 		<string>Appliquer immédiatement les changements de l’installateur</string>
-		<key>Apply Lock Screen Duration</key>
+		<key>Apply Lock Screen Timeout</key>
 		<string>Appliquer la durée de l’écran verrouillé</string>
+		<key>Apply only this tweak now? The rest of the queue stays as it is.</key>
+		<string>Appliquer uniquement ce tweak maintenant ? Le reste de la file d’attente reste inchangé.</string>
 		<key>Apply Now</key>
 		<string>Appliquer maintenant</string>
 		<key>Apply Pairing Override</key>
@@ -183,10 +275,6 @@
 		<string>Appliquer le style maintenant</string>
 		<key>Apps in use are left alone.</key>
 		<string>Les apps utilisées sont ignorées.</string>
-		<key>Arrange icons by page</key>
-		<string>Organiser les icônes par page</string>
-		<key>Arrange pages</key>
-		<string>Organiser les pages</string>
 		<key>Auto Refresh</key>
 		<string>Actualisation automatique</string>
 		<key>Auto-add Dock app</key>
@@ -237,6 +325,86 @@
 		<string>Celsius</string>
 		<key>Center X offset</key>
 		<string>Décalage X central</string>
+		<key>Live tweaks running</key>
+		<string>Tweaks en direct actifs</string>
+		<key>They stop when you close Cyanide.</key>
+		<string>Ils s’arrêtent quand vous fermez Cyanide.</string>
+		<key>Turn Off</key>
+		<string>Désactiver</string>
+		<key>Disconnecting from SpringBoard</key>
+		<string>Déconnexion de SpringBoard</string>
+		<key>Stay in Cyanide until it's done.</key>
+		<string>Restez dans Cyanide jusqu’à la fin.</string>
+		<key>At the highest value icons are circles. Lower values keep more of their usual shape; icons can't be squarer than usual. Run Cyanide after changing it.</key>
+		<string>À la valeur maximale, les icônes sont des cercles. Des valeurs plus basses conservent davantage leur forme habituelle ; elles ne peuvent pas être plus carrées que d'habitude. Lancez Cyanide après une modification.</string>
+		<key>Roundness</key>
+		<string>Arrondi</string>
+		<key>Activate Anyway</key>
+		<string>Activer quand même</string>
+		<key>No longer part of Cyanide.</key>
+		<string>Ne fait plus partie de Cyanide.</string>
+		<key>Close jinsb if it is open, then respring (or reboot) and reopen Cyanide. jinsb leaves SpringBoard exception handlers behind.</key>
+		<string>Fermez jinsb s'il est ouvert, faites un respring (ou redémarrez), puis rouvrez Cyanide. jinsb laisse des gestionnaires d'exceptions dans SpringBoard.</string>
+		<key>Respring (or reboot), then reopen Cyanide. Another tweak tool left SpringBoard exception handlers behind.</key>
+		<string>Faites un respring (ou redémarrez), puis rouvrez Cyanide. Un autre outil de tweaks a laissé des gestionnaires d'exceptions dans SpringBoard.</string>
+		<key>Icon Layout Backup</key>
+		<string>Sauvegarde de la disposition des icônes</string>
+		<key>Bring your icons back after a respring or restart</key>
+		<string>Retrouvez vos icônes après un respring ou un redémarrage</string>
+		<key>Saves where your icons are: home screen pages, folders, widgets and the Dock. After one Cyanide run it saves again each time you open an app or lock the device, even with Cyanide closed.
+
+If your icons have moved after a respring or restart, run Cyanide before you apply anything else. It asks whether to restore the saved layout or keep the current one. The layout from before a restore is kept too, so you can go back to it.
+
+Saving stops with a respring or restart and starts again with the next Cyanide run.</key>
+		<string>Enregistre l’emplacement de vos icônes : pages de l’écran d’accueil, dossiers, widgets et Dock. Après une exécution de Cyanide, l’enregistrement se refait à chaque ouverture d’une app ou verrouillage de l’appareil, même si Cyanide est fermé.
+
+Si vos icônes ont bougé après un respring ou un redémarrage, exécutez Cyanide avant d’appliquer quoi que ce soit d’autre. Il demande s’il faut restaurer la disposition enregistrée ou conserver l’actuelle. La disposition d’avant une restauration est aussi conservée, pour pouvoir y revenir.
+
+L’enregistrement s’arrête avec un respring ou un redémarrage et reprend à la prochaine exécution de Cyanide.</string>
+		<key>Restore Icon Layout?</key>
+		<string>Restaurer la disposition des icônes ?</string>
+		<key>Replace Saved Icon Layout?</key>
+		<string>Remplacer la disposition enregistrée ?</string>
+		<key>Cyanide has a saved icon layout. Restore it if your icons have moved, or keep the current one, which then replaces it.</key>
+		<string>Cyanide a une disposition des icônes enregistrée. Restaurez-la si vos icônes ont bougé, ou conservez l’actuelle, qui la remplacera.</string>
+		<key>Other tweaks are already active, so the saved icon layout can't be restored now. To restore it, respring first and then run Cyanide again.</key>
+		<string>D’autres tweaks sont déjà actifs, la disposition enregistrée ne peut donc pas être restaurée maintenant. Pour la restaurer, faites d’abord un respring, puis exécutez à nouveau Cyanide.</string>
+		<key>Restore Saved Layout</key>
+		<string>Restaurer l’enregistrée</string>
+		<key>Keep Current Layout</key>
+		<string>Conserver l’actuelle</string>
+		<key>Undo Last Restore</key>
+		<string>Annuler la dernière restauration</string>
+		<key>Save Current Layout</key>
+		<string>Enregistrer l’actuelle</string>
+		<key>More recent apps make the Dock's icons smaller when it is full. New places fill as you open apps.</key>
+		<string>Plus d’apps récentes réduisent la taille des icônes quand le Dock est plein. Les nouvelles places se remplissent quand vous ouvrez des apps.</string>
+		<key>Home Screen</key>
+		<string>Écran d’accueil</string>
+		<key>Open folders</key>
+		<string>Dossiers ouverts</string>
+		<key>App Library</key>
+		<string>Bibliothèque d’apps</string>
+		<key>Distance from bottom</key>
+		<string>Distance du bas</string>
+		<key>Choose where icons are round. The small icons on closed folders and in App Library groups keep their usual shape.</key>
+		<string>Choisissez où les icônes sont rondes. Les petites icônes des dossiers fermés et des groupes de la bibliothèque d’apps gardent leur forme habituelle.</string>
+		<key>A larger distance moves the Dock up, away from the bottom edge and its round corners.</key>
+		<string>Une plus grande distance remonte le Dock, loin du bord inférieur et de ses coins arrondis.</string>
+		<key>Recent apps</key>
+		<string>Apps récentes</string>
+		<key>Show recent apps</key>
+		<string>Afficher les apps récentes</string>
+		<key>App Library button</key>
+		<string>Bouton Bibliothèque d’apps</string>
+		<key>Always show the empty slider</key>
+		<string>Toujours afficher le curseur vide</string>
+		<key>Empty slider</key>
+		<string>Curseur vide</string>
+		<key>Shows where you can swipe to move quickly through your pages, like the empty slider you see while editing the Home Screen. With the Search button turned on in iOS Settings, it is there anyway.</key>
+		<string>Montre où balayer pour parcourir rapidement vos pages, comme le curseur vide visible lors de la modification de l’écran d’accueil. Si le bouton Rechercher est activé dans les Réglages iOS, il est déjà là.</string>
+		<key>Background opacity</key>
+		<string>Opacité de l’arrière-plan</string>
 		<key>Change Type</key>
 		<string>Modifier le type</string>
 		<key>Changes are locked.</key>
@@ -353,8 +521,8 @@
 		<string>Désactivé</string>
 		<key>Discard</key>
 		<string>Abandonner</string>
-		<key>Discard all pending activation / deactivation changes.</key>
-		<string>Annuler toutes les activations et désactivations en attente.</string>
+		<key>Active tweaks stay on. Tweaks waiting for activation are switched off, and planned deactivations are dropped.</key>
+		<string>Les tweaks actifs le restent. Ceux en attente d’activation sont désactivés et les désactivations prévues sont abandonnées.</string>
 		<key>Discard Changes</key>
 		<string>Abandonner les modifications</string>
 		<key>Discard Changes?</key>
@@ -425,8 +593,6 @@
 		<string>Filtrer ce dossier</string>
 		<key>Finding Apps</key>
 		<string>Recherche d’applications…</string>
-		<key>First page icons</key>
-		<string>Icônes de la première page</string>
 		<key>Folder Size</key>
 		<string>Taille du dossier</string>
 		<key>Folders to Clean</key>
@@ -489,6 +655,14 @@
 		<string>Échelle des icônes de l’accueil</string>
 		<key>Home rows</key>
 		<string>Lignes de l’accueil</string>
+		<key>Separate landscape grid</key>
+		<string>Grille paysage séparée</string>
+		<key>Landscape columns</key>
+		<string>Colonnes en paysage</string>
+		<key>Landscape rows</key>
+		<string>Rangées en paysage</string>
+		<key>Off: landscape uses the portrait grid turned around.</key>
+		<string>Désactivé : le mode paysage utilise la grille portrait tournée.</string>
 		<key>Home scale %</key>
 		<string>Échelle de l’accueil %</string>
 		<key>How to write Cyanide tweaks</key>
@@ -517,6 +691,10 @@
 		<string>Importer un dossier de thème…</string>
 		<key>Import failed.</key>
 		<string>Échec de l’importation.</string>
+		<key>One-Time Changes</key>
+		<string>Modifications uniques</string>
+		<key>These save a change once, straight from their own page. They don't go through the queue or Apply Tweaks.</key>
+		<string>Elles enregistrent une modification une seule fois, directement depuis leur page. Elles ne passent ni par la file d’attente ni par l’application des tweaks.</string>
 		<key>In Development</key>
 		<string>En développement</string>
 		<key>Include Dock</key>
@@ -549,6 +727,8 @@
 		<string>Clé déjà présente</string>
 		<key>Language</key>
 		<string>Langue</string>
+		<key>Licenses</key>
+		<string>Licences</string>
 		<key>Language changed</key>
 		<string>Langue modifiée</string>
 		<key>Lara</key>
@@ -583,7 +763,7 @@
 		<string>Service de localisation activé</string>
 		<key>Location Simulator</key>
 		<string>Simulateur de localisation</string>
-		<key>Lock Screen Duration</key>
+		<key>Lock Screen Timeout</key>
 		<string>Durée de l’écran verrouillé</string>
 		<key>Log</key>
 		<string>Journal</string>
@@ -631,6 +811,8 @@
 		<string>Non pris en charge</string>
 		<key>Not a regular file.</key>
 		<string>Ce n’est pas un fichier ordinaire.</string>
+		<key>Not yet available</key>
+		<string>Pas encore disponible</string>
 		<key>OK</key>
 		<string>OK</string>
 		<key>On Disk</key>
@@ -649,14 +831,10 @@
 		<string>Sauvegarde d’origine</string>
 		<key>Originals</key>
 		<string>Originaux</string>
-		<key>Other page icons</key>
-		<string>Icônes des autres pages</string>
 		<key>Overwrite</key>
 		<string>Écraser</string>
 		<key>Packages</key>
 		<string>Paquets</string>
-		<key>Page icon counts</key>
-		<string>Nombre d’icônes par page</string>
 		<key>Passcode Style</key>
 		<string>Style du code</string>
 		<key>Performance HUD</key>
@@ -767,6 +945,12 @@
 		<string>Rétablir</string>
 		<key>Review Folders</key>
 		<string>Vérifier les dossiers</string>
+		<key>Close Cyanide?</key>
+		<string>Fermer Cyanide ?</string>
+		<key>Close Cyanide</key>
+		<string>Fermer Cyanide</string>
+		<key>To apply more tweaks, close Cyanide and open it again. No restart is needed. Tweaks you turned on in this run stay queued; add anything else to the queue again.</key>
+		<string>Pour appliquer d’autres tweaks, fermez Cyanide puis rouvrez-le. Aucun redémarrage n’est nécessaire. Les tweaks activés lors de cette exécution restent dans la file d’attente ; ajoutez à nouveau le reste.</string>
 		<key>Run Again</key>
 		<string>Relancer</string>
 		<key>Run Exploit</key>
@@ -909,8 +1093,6 @@
 		<string>Supervision</string>
 		<key>Switch to Fastest</key>
 		<string>Passer à la plus rapide</string>
-		<key>Switch to pe_v3</key>
-		<string>Passer à pe_v3</string>
 		<key>Switcher style</key>
 		<string>Style du sélecteur</string>
 		<key>System</key>
@@ -945,8 +1127,6 @@
 		<string>Marge supérieure</string>
 		<key>Traffic History</key>
 		<string>Historique du trafic</string>
-		<key>Try the pe_v3 exploit path?</key>
-		<string>Essayer le chemin d’exploit pe_v3 ?</string>
 		<key>Turn system services off and on</key>
 		<string>Activer ou désactiver les services système</string>
 		<key>Turning Off Location Services</key>
@@ -981,6 +1161,8 @@
 		<string>À l’envers</string>
 		<key>Use Original</key>
 		<string>Utiliser l’original</string>
+		<key>Use the tweak packages for now</key>
+		<string>Utilisez les paquets de tweaks pour le moment</string>
 		<key>Use watchOS Range 99/23/10/6</key>
 		<string>Utiliser la plage watchOS 99/23/10/6</string>
 		<key>Verbose logging</key>

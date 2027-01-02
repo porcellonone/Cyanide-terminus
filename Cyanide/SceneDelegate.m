@@ -6,6 +6,7 @@
 //
 
 #import "SceneDelegate.h"
+#import "installer/CYIconBadge.h"
 #import <objc/message.h>
 #import "LogTextView.h"
 #import "AppDelegate.h"            // round 31: cyanide_launch_trace
@@ -150,7 +151,7 @@ static BOOL scene_request_launched_app(void)
 @property (nonatomic, assign) BOOL blockedLinkNotice;
 // The blocked link was a respring/reboot one (different notice).
 @property (nonatomic, assign) BOOL blockedLinkWasPower;
-// Who asked for pendingActionURL, if it was the Control Center toggle.
+// Who asked for pendingActionURL, if it was a Shortcuts action or the CarPlay button.
 @property (nonatomic, copy) CYLocationRequestCompletion pendingActionCompletion;
 // A successful quiet run that couldn't go Home because Cyanide was inactive
 // at that moment: done on the next activation.
@@ -186,6 +187,16 @@ static CYLocationRequestCompletion g_scene_intent_completion = nil;
 
 @implementation SceneDelegate
 
+// Turning the phone from one landscape side to the other changes neither size
+// nor insets, but the tabs move away from the camera.
+- (void)windowScene:(UIWindowScene *)windowScene
+    didUpdateEffectiveGeometry:(UIWindowSceneGeometry *)previousGeometry API_AVAILABLE(ios(26.0))
+{
+    if (windowScene.effectiveGeometry.interfaceOrientation == previousGeometry.interfaceOrientation) return;
+    UIView *root = self.window.rootViewController.viewIfLoaded;
+    [root setNeedsLayout];
+    [UIView animateWithDuration:0.3 animations:^{ [root layoutIfNeeded]; }];
+}
 
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)connectionOptions {
     scene_note_session(session);   // before any request is judged (scene_request_launched_app)
@@ -330,7 +341,17 @@ static BOOL scene_is_power_url(NSURL *url) {
     }
 }
 
-// A request from the Control Center toggle (SetLocationServicesIntent, run
++ (BOOL)cy_hasRequest
+{
+    if (g_scene_intent_url) return YES;
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        SceneDelegate *me = (SceneDelegate *)scene.delegate;
+        if ([me isKindOfClass:SceneDelegate.class] && (me.actionInProgress || me.pendingActionURL || me.quietCover)) return YES;
+    }
+    return NO;
+}
+
+// A request from a Shortcuts action or the CarPlay button (CyanideLocationRequest, run
 // in this process via openAppWhenRun). Handled exactly like the matching
 // cyanide://location-services URL. Before any scene exists (cold launch)
 // it waits for the first one to connect (g_scene_intent_url). `completion`
@@ -1126,7 +1147,7 @@ static const double kQuietMinPhase = 0.35;   // a phase stays readable at least 
 - (void)presentActivityLogThen:(dispatch_block_t)then {
     UIViewController *root = self.window.rootViewController;
     InstallProgressViewController *vc = [[InstallProgressViewController alloc] init];
-    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
+    UINavigationController *nav = [[CYNavigationController alloc] initWithRootViewController:vc];
     nav.modalPresentationStyle = UIModalPresentationAutomatic;
     void (^present)(void) = ^{
         UIViewController *top = root;
@@ -1221,6 +1242,7 @@ static const double kQuietMinPhase = 0.35;   // a phase stays readable at least 
 - (void)sceneWillResignActive:(UIScene *)scene {
     cyanide_launch_trace("sceneWillResignActive");
     scene_note_idle_active_end();
+    settings_application_will_resign_active();
     // Called when the scene will move from an active state to an inactive state.
     // This may occur due to temporary interruptions (ex. an incoming phone call).
     //

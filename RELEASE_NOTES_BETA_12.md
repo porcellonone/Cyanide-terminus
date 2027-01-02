@@ -1,0 +1,97 @@
+# Cyanide Terminus — Beta 12
+
+> ⚠️ **Still an early beta.** On iOS 27, a tweak run can crash or restart your device. Most tweaks last until the next respring or reboot, but tools that change files or settings, such as Block Updates, Supervision and MobileGestalt, stay on until you undo them. Back up anything important first.
+
+Beta 12 brings Control Center buttons that work without opening Cyanide, 120 Hz in apps and on the Home Screen, folders without glass, a Dock in your own color, and a rotation lock for landscape. Changing a tweak's options no longer means turning it off and on again. On iOS 27 betas and builds we don't list, Cyanide can now work out what it needs by itself.
+
+The app shows this beta as version 2.0.14. Beta 11 was 2.0.13.
+
+**Before you update:** close Cyanide, restart your device, then install Beta 12 over Beta 11. Install it normally, not in LiveContainer. Your settings stay.
+
+**If you use Cyanide's Control Center buttons:** the old ones are gone. Turn on **CC Toggles**, run Cyanide once, then add the new buttons in Control Center.
+
+**On iOS 17.0 – 18.7.1 or 26.0 – 26.0.1?** Use [Cyanide 1.x](https://github.com/kolbicz/Cyanide/releases/latest) instead. Don't install Beta 12 there: it replaces Cyanide 1.x and only shows you where to get it.
+
+**Don't update to iOS 27.3 or newer.** Apple patched Terminus in this version. Cyanide only runs on iOS 27.0 to 27.2.1.
+
+## New
+
+- **CC Toggles:** three Control Center buttons that turn Location Services on or off, respring, or reboot. They work at once, even with Cyanide closed. Respring and reboot don't ask first. After each respring or restart, run Cyanide once before you use them again. All three are confirmed on the iPhone 17 Pro Max with 27.0.1.
+- **Force 120 Hz:** asks for 120 Hz whenever something moves, in apps and, if you turn it on, on the Home Screen. Close open apps once, because apps only get it when they start. iOS can still choose a lower rate, for example in Low Power Mode or when the iPhone is hot. It uses more battery; we haven't measured how much. Only offered on devices with a 120 Hz screen. Confirmed on the iPhone 17 Pro Max with 27.0.1.
+- **Clear Backgrounds:** removes the glass behind closed folders, open folders or both. It replaces SpringBoard Tools. Tested in the iOS 26 simulator, not confirmed on iOS 27 yet.
+- **Spotlight Dismiss:** when you open something from Spotlight and go home within a few seconds, you land on the Home Screen instead of the search. iPhone only. Confirmed on the iPhone 17 Pro Max with 27.0.1.
+- **Landscape Lock:** keeps apps in landscape, with the top of the device to the left or right. Control Center can only lock an iPhone in portrait. Apps without a landscape layout stay upright, as does the Home Screen on most iPhones. The lock stays after a respring or restart until you turn it off, here or in Control Center. You find it in Settings → One-Time Changes ([#226](https://github.com/kolbicz/Cyanide-terminus/issues/226)). Tested in the iOS 26 simulator, not confirmed on iOS 27 yet.
+- **PlsDontCrack** (iPhone Duo only): your icons follow the hinge while you fold or open the phone. There are eight effects, which can replace the fold effect of iOS or play together with it. From [#405](https://github.com/kolbicz/Cyanide-terminus/pull/405). The contributor ran an earlier build on an iPhone Duo with 27.2.1; this version is only tested in the simulator.
+
+## Improved
+
+- **Changing options:** if you change an option of an applied tweak, Cyanide puts it in the queue again, and the tweak stays on until the run. You can also choose **Apply Again** for one tweak, or **Re-apply All** in Packages, which first shows what would run ([#414](https://github.com/kolbicz/Cyanide-terminus/issues/414)).
+- **Hide Dock Background** can show a color of your own instead, solid or see-through. The option is off at first. Tested in the iOS 26 simulator, not confirmed on iOS 27 yet.
+- **Icon Layout Backup** can export the saved layout as a file and import one. Importing doesn't move any icons yet: the next run asks whether to restore the imported layout. If other tweaks are active, respring before that run. The file lists your apps, folders and widgets, so think about who you share it with ([#250](https://github.com/kolbicz/Cyanide-terminus/issues/250)). Not confirmed on a device yet.
+- **Home Layout Extras:** badges now grow and shrink with your icons. To set their size yourself, separately for the Home Screen and the Dock, turn off **Badges match icon scale** ([#416](https://github.com/kolbicz/Cyanide-terminus/issues/416)). The iPhone 17 Pro Max with 27.0.1 accepted the matching size; how it looks there isn't confirmed yet. Your own sizes are only tested in the iOS 26 simulator.
+- **Circle Icons:** choose where icons are round: on the Home Screen, in the Dock, in open folders and in the App Library ([#415](https://github.com/kolbicz/Cyanide-terminus/issues/415)). Not confirmed on a device yet.
+- **iPad Dock:** set its distance from the bottom of the screen ([#413](https://github.com/kolbicz/Cyanide-terminus/issues/413)). This is for the iPad Dock tweak on iPhones. Not confirmed on a device yet.
+- **Powercuff** is now a tool of its own in Settings → System. Choose a level, then tap **Apply Powercuff** or **Turn Off Powercuff**. It can't run together with Home Screen tweaks, so it's no longer in Packages and no longer causes a warning after other runs ([#349](https://github.com/kolbicz/Cyanide-terminus/issues/349)). It stays on until you turn it off or restart. Not confirmed on a device yet.
+- **System Info** no longer asks for kernel access when you open it. It asks only when you tap **Read Battery Info** and the battery can't be read without it.
+- **CarPlay without Siri** keeps CarPlay running after you disconnect, so the next connections should work too, until you restart the iPhone. Not tested in a car yet. If the message about Siri comes back, lift it again.
+
+## Removed
+
+- **The old Control Center buttons** that opened Cyanide. CC Toggles replaces location, respring and reboot. Their Shortcuts actions still work, and the CarPlay button stays.
+- **SpringBoard Tools.** It wasn't available on iOS 27. Use Clear Backgrounds for folders and Hide Dock Background for the Dock. There is no replacement for its Control Center, notification and App Switcher options. To change Liquid Glass more broadly, see [WorkGlass](https://github.com/adnan120hz/WorkGlass), a separate project.
+
+## Fixed
+
+- **Cylinder on the iPhone Duo:** one run is now enough for both orientations, so you no longer have to turn the open phone. 3D effects stay behind the blur when you swipe to the App Library, and widgets should no longer go blank ([#305](https://github.com/kolbicz/Cyanide-terminus/issues/305), [#405](https://github.com/kolbicz/Cyanide-terminus/pull/405)). Tested in the simulator only.
+- **Disable Today View:** the page dots show the right number of pages again ([#411](https://github.com/kolbicz/Cyanide-terminus/issues/411)). Not confirmed on a device yet.
+- **Locked App Previews** now finds your locked apps on iOS 27 ([#397](https://github.com/kolbicz/Cyanide-terminus/issues/397)). Not confirmed on a device yet.
+- **Tendies Wallpapers:** new wallpapers only appear after PosterBoard restarts. That is now a step of its own ([#299](https://github.com/kolbicz/Cyanide-terminus/issues/299)). Not confirmed on a device yet.
+- **iPhone 14 Pro and 14 Pro Max:** a run should no longer stop with "guard exception fields were not monotonic" when Cyanide connects to the Home Screen ([#28](https://github.com/kolbicz/Cyanide-terminus/issues/28), [#317](https://github.com/kolbicz/Cyanide-terminus/issues/317)). Not confirmed on a device yet. If it still happens, restart the iPhone and send us the log.
+- **iOS 27.0 beta 4 (`24A5390f`):** kernel access should work on more models, such as the iPhone 16 Pro ([#409](https://github.com/kolbicz/Cyanide-terminus/issues/409)) and the iPhone SE (3rd generation) ([#371](https://github.com/kolbicz/Cyanide-terminus/issues/371)). Not confirmed on a device yet.
+- **QuickLoader and repo scripts** no longer report success when a script tried something that iOS 27 doesn't allow ([#345](https://github.com/kolbicz/Cyanide-terminus/issues/345)).
+- **A second run that hangs at "Opening Duo SpringBoard session":** Cyanide now tries the connection again, and if it still doesn't get through, the run stops with an error instead of hanging. The log shows each step ([#399](https://github.com/kolbicz/Cyanide-terminus/issues/399)). Not confirmed on a device yet.
+- **Running again after you left Cyanide:** when iOS paused Cyanide in the background, its connection for the next run could stay broken until you closed the app. Cyanide now opens a new one when you come back. Not confirmed on a device yet.
+
+## Supported devices
+
+New in this beta:
+
+- **iPad Air 11-inch, M3, Wi-Fi (`iPad15,3`) on 27.0 beta 4 (`24A5390f`)** is listed as Supported ([#425](https://github.com/kolbicz/Cyanide-terminus/pull/425)). Not confirmed on a device yet.
+- **iPhone 11 Pro, 11 Pro Max and SE (2020) on the 27.0 release candidate (`24A435`)** are no longer blocked. They get kernel access and the tools that change files; tweaks are off at first. Not confirmed on a device yet.
+- **iPhone 12 mini and iPad Pro 11-inch, M1 (`iPad13,4`), on 27.2.1, and iPad Air (4th generation) (`iPad13,1`) on 27.2:** tweaks worked there with test builds of this beta.
+- **iOS 27 betas and builds we don't list:** Cyanide can now work out what it needs on the device. Tweaks only turn on if its check during the run passes. We forced this on three listed devices, and the tweaks were applied: the iPhone 17 Pro Max and iPad Air (5th generation) with 27.0.1, and the iPhone 11 Pro with 27.2.1. It isn't confirmed on a beta or an unlisted build yet, so a run there may stop early or restart the device.
+
+Both the model and the exact iOS build must match, except where Cyanide can work out the values itself. The [support matrix](https://github.com/kolbicz/Cyanide-terminus/blob/main/SUPPORT-MATRIX.md) lists every device and build, and where testers confirmed them. iPads with an A12, A12X or A12Z chip still don't work. In Experimental mode, a run may fail or restart the device.
+
+## Known problems
+
+- **iPhone 13 on 27.2.1:** a second run without closing Cyanide may still fail to connect to the Home Screen ([#399](https://github.com/kolbicz/Cyanide-terminus/issues/399)). Close Cyanide, open it again and run your tweaks once more. If it happens, please send us the log.
+- **iPad Pro 11-inch, M2, Wi-Fi (`iPad14,3`) on 27.0 (`24A437`):** Cyanide can restart the iPad when it tries to get kernel access ([#378](https://github.com/kolbicz/Cyanide-terminus/issues/378)). Please don't run it there for now.
+- **iPhone 11 on 27.2.1:** one user got kernel access with Beta 9, but no Home Screen tweak would start ([#372](https://github.com/kolbicz/Cyanide-terminus/issues/372)).
+- **iPhone 14 on 27.2.1:** App Switcher Grid leaves the App Switcher empty ([#123](https://github.com/kolbicz/Cyanide-terminus/issues/123)).
+- **Don't close or leave Cyanide during a run, a respring or while a tool is working.** Wait for the result first. In LiveContainer, closing it can restart your iPhone even after a run ([#142](https://github.com/kolbicz/Cyanide-terminus/issues/142)).
+- **jinsb:** Cyanide can't connect to the Home Screen while jinsb is connected, or after it was. Close jinsb, respring, then run Cyanide.
+- **QuickLoader and repo scripts with timers** need Cyanide open in the background. Turn them off before you close it. LiveWP, QuickLoader and repo scripts are off on iOS betas and on the iPhone 13 Pro with 27.0.1.
+- **Home Layout Extras:** with Home Screen icons at 120%, they stayed blank in the iOS 26 simulator. We don't know yet whether it happens on a real device. If it does, set the icon scale back to 100% and run Cyanide again.
+- **LiveWP:** your normal wallpaper can show for a moment in Today View, in folders and when you swipe down in an app ([#367](https://github.com/kolbicz/Cyanide-terminus/issues/367)).
+- **Not available on iOS 27 yet:** Location Simulator and Force Quit in the Process Viewer.
+- **Font Overwrite:** if the Home Screen keeps crashing with a new font, force-restart the device. That brings Apple's font back.
+- **Powercuff:** if you just ran Home Screen tweaks, you may have to close Cyanide and open it again first. An earlier version hung on an iPhone 16 Pro. If that happens, restart the iPhone.
+
+## Help us confirm this beta
+
+These need testing most: Clear Backgrounds, the Dock color, Landscape Lock, importing an icon layout, badges with a size of their own, CarPlay without Siri in a car, Powercuff, the new Circle Icons and iPad Dock options, Locked App Previews, Tendies Wallpapers, and Cylinder and PlsDontCrack on the iPhone Duo. Reports from the newly supported devices, from iOS 27 betas and from iPads in Experimental mode still help a lot; start there with a single tweak from SBCustomizer. Open an [issue](https://github.com/kolbicz/Cyanide-terminus/issues/new/choose) with your model, build and newest Cyanide log, plus the panic log if it restarted. Check the log for personal details before you post it.
+
+## Credits
+
+Thank you to everyone who sent code or findings for this beta:
+
+- [ossieandco](https://github.com/ossieandco): PlsDontCrack and the Cylinder fixes for the iPhone Duo. Cylinder's approach and its SpringBoard side are also adapted from their Cylinder Live ([#407](https://github.com/kolbicz/Cyanide-terminus/pull/407)).
+- [elixss](https://github.com/elixss) and [SamZong233](https://github.com/SamZong233): the work Force 120 Hz is based on ([#239](https://github.com/kolbicz/Cyanide-terminus/pull/239), [#117](https://github.com/kolbicz/Cyanide-terminus/pull/117))
+- [OnyxAxisOwO](https://github.com/OnyxAxisOwO): support for the iPad Air 11-inch, M3 ([#425](https://github.com/kolbicz/Cyanide-terminus/pull/425))
+- [AshwinNarayanan2011](https://github.com/AshwinNarayanan2011): the work the iPhone 14 Pro fix is based on
+- [deltaII](https://github.com/deltaII), [AymenKcm1](https://github.com/AymenKcm1), [simba4](https://github.com/simba4), [z4chzzz](https://github.com/z4chzzz), [KilIswitch](https://github.com/KilIswitch), [susk0802-debug](https://github.com/susk0802-debug), [TEKHD](https://github.com/TEKHD) and [Xuu96](https://github.com/Xuu96): the reports and ideas behind the changes above
+
+Thank you also to everyone who tested Beta 11 and sent logs.
+
+The kernel access comes from [Terminus](https://github.com/Revealer-team/Terminus) by the Revealer team. Everyone else is credited in the [Beta 11](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-11), [Beta 10](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-10), [Beta 9](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-9), [Beta 8](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-8), [Beta 7](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-7), [Beta 6](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-6) and [Beta 5](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-5) notes. Cyanide's Terminus code is under GPL-3.0 and the rest is under AGPL-3.0. You can read both licenses in the app under Settings → About → Licenses.

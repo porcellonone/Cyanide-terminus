@@ -16,12 +16,17 @@
 //    and rolls back in place on failure.
 //  - The CacheData offsets come from the OTA blocker's lookup, which checks
 //    every step instead of asserting.
+//  - Region editing changes only the RegionInfo key the cache already has
+//    (either of the two keys iOS uses) and never adds a missing one, following
+//    Regitela by ichitaso (https://github.com/ichitaso/Regitela, GPL-3.0).
 //
 
 #import "mobilegestalt.h"
-#import "darksword_ota.h"
+#import "ota_disabler.h"
 #import "../LogTextView.h"
 #import "../kexploit/vnode.h"
+#import "../kexploit/terminus_backend.h"
+#import "../kexploit/terminus_sbx.h"
 #import <UIKit/UIKit.h>
 #import <errno.h>
 #import <fcntl.h>
@@ -39,6 +44,7 @@ static NSString * const kMGProductTypeKey = @"h9jDsbgj7xIVeIQ8S3/X3Q";
 static NSString * const kMGDeviceClassKey = @"+3Uf0Pm5F8Xy7Onyvko0vA";
 static NSString * const kMGRegionCodeKey = @"h63QSdBCiT/z0WU6rdQv6Q";
 static NSString * const kMGRegionInfoKey = @"zHeENZu+wbg7PUprwNwBWg";
+static NSString * const kMGRegionInfoAltKey = @"yK+xavymRGZ3xWc1tb8XDg";
 // Folder mode to put back if a write that widened it was interrupted.
 static NSString * const kMGDirRestoreDefaultsKey = @"MobileGestaltDirModeRestore";
 static NSString * const kMGFileRestoreDefaultsKey = @"MobileGestaltFileModeRestore";
@@ -287,7 +293,7 @@ static BOOL mg_keep_backup(NSData *current)
 
 NSMutableDictionary *mg_load(NSString **error)
 {
-    if (!darksword_prepare_var_rw()) {
+    if (!prepare_var_rw()) {
         if (error) *error = @"No access to /private/var (the sandbox could not be lifted).";
         return nil;
     }
@@ -327,13 +333,52 @@ static id mg_enable_value(const MGTweak *t)
     return @1;
 }
 
-// Puts back the original value of `key`, or removes it when the original
+// Puts back `original`'s value of `key`, or removes it when the original
 // cache didn't have it (MobileGestalt then answers from the hardware).
+static void mg_restore_key_from(NSMutableDictionary *extra, NSString *key, NSDictionary *original)
+{
+    id value = original[key];
+    if (value) extra[key] = value;
+    else [extra removeObjectForKey:key];
+}
+
 static void mg_restore_key(NSMutableDictionary *extra, NSString *key)
 {
-    id original = mg_original_extra()[key];
-    if (original) extra[key] = original;
-    else [extra removeObjectForKey:key];
+    mg_restore_key_from(extra, key, mg_original_extra());
+}
+
+// RegionInfo lives under one of these keys depending on the device. Only an
+// existing key is changed: adding one that wasn't there makes iOS 27 rebuild
+// the cache at boot.
+static NSString *mg_region_info_key(NSDictionary *extra)
+{
+    if (extra[kMGRegionInfoKey] != nil) return kMGRegionInfoKey;
+    if (extra[kMGRegionInfoAltKey] != nil) return kMGRegionInfoAltKey;
+    return nil;
+}
+
+static BOOL mg_region_is_on(NSDictionary *extra)
+{
+    if (![extra[kMGRegionCodeKey] isEqual:@"US"]) return NO;
+    NSString *key = mg_region_info_key(extra);
+    return key == nil || [extra[key] isEqual:@"LL/A"];
+}
+
+static void mg_region_set(NSMutableDictionary *extra, BOOL on, NSDictionary *original)
+{
+    if (on) {
+        extra[kMGRegionCodeKey] = @"US";
+        NSString *key = mg_region_info_key(extra);
+        if (key) extra[key] = @"LL/A";
+        return;
+    }
+    mg_restore_key_from(extra, kMGRegionCodeKey, original);
+    // Put back the original value of every RegionInfo key that is still
+    // present. Never add a key the cache doesn't have: that makes iOS 27
+    // rebuild the cache at boot.
+    for (NSString *key in @[kMGRegionInfoKey, kMGRegionInfoAltKey]) {
+        if (extra[key] != nil && original[key] != nil) extra[key] = original[key];
+    }
 }
 
 static BOOL mg_cachedata_get(NSDictionary *mg, const char *key, int64_t *out)
@@ -385,7 +430,7 @@ BOOL mg_tweak_is_on(NSDictionary *mg, const MGTweak *t)
         case MGTweakKindKeys:
             return t->keys[0] && [extra[@(t->keys[0])] isEqual:mg_enable_value(t)];
         case MGTweakKindRegion:
-            return [extra[kMGRegionCodeKey] isEqual:@"US"] && [extra[kMGRegionInfoKey] isEqual:@"LL/A"];
+            return mg_region_is_on(extra);
         case MGTweakKindInternal: {
             int64_t v = 0;
             return mg_cachedata_get(mg, kMGInternalKeys[0], &v) && v == 1;
@@ -427,13 +472,7 @@ BOOL mg_tweak_set(NSMutableDictionary *mg, const MGTweak *t, BOOL on, NSString *
             }
             return YES;
         case MGTweakKindRegion:
-            if (on) {
-                extra[kMGRegionCodeKey] = @"US";
-                extra[kMGRegionInfoKey] = @"LL/A";
-            } else {
-                mg_restore_key(extra, kMGRegionCodeKey);
-                mg_restore_key(extra, kMGRegionInfoKey);
-            }
+            mg_region_set(extra, on, mg_original_extra());
             return YES;
         case MGTweakKindInternal:
             for (int i = 0; kMGInternalKeys[i]; i++) {
@@ -799,6 +838,18 @@ static bool mg_write_file_in_place(NSData *data, NSData *original)
         return false;
     }
 
+    // iOS 27: the /private/var token doesn't cover system group containers, so
+    // the sandbox refuses the write whatever the file's mode is. Ask for this
+    // exact file first; if that is enough, its mode needs no change.
+    if (terminus_backend_target_supported()) {
+        NSString *grantError = nil;
+        bool granted = terminus_sbx_grant_path(path, &grantError);
+        bool writable = access(path, R_OK | W_OK) == 0;
+        log_user("[MG] access to the cache file: granted=%d writable=%d%s%s\n", granted, writable,
+                 grantError ? " " : "", grantError ? grantError.UTF8String : "");
+        if (writable) return mg_write_file_in_place_unchecked(data, original);
+    }
+
     struct stat st = {0};
     if (stat(path, &st) != 0 || !S_ISREG(st.st_mode)) {
         printf("[MG] stat cache failed errno=%d\n", errno);
@@ -851,7 +902,7 @@ static NSData *mg_checked_data(NSDictionary *plist, NSData *current, NSString **
 
 static BOOL mg_write_data_checked(NSDictionary *plist, NSString **error)
 {
-    if (!darksword_prepare_var_rw()) {
+    if (!prepare_var_rw()) {
         if (error) *error = @"No access to /private/var (the sandbox could not be lifted).";
         return NO;
     }

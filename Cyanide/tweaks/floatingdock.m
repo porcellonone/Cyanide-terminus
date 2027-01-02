@@ -11,6 +11,8 @@
 #import "remote_objc.h"
 #import "../LogTextView.h"
 
+#import <UIKit/UIKit.h>
+#import <math.h>
 #import <stdio.h>
 #import <stdlib.h>
 #import <sys/sysctl.h>
@@ -217,11 +219,37 @@ static uint64_t floatingdock_create_controller(uint64_t iconController, uint64_t
 
     if (!r_responds(scene, "homeScreenController")) return 0;
     uint64_t homeScreenController = r_msg2(scene, "homeScreenController", 0, 0, 0, 0);
-    if (!r_is_objc_ptr(homeScreenController) ||
-        !r_responds(homeScreenController, "createFloatingDockControllerForWindowScene:")) {
+    if (!r_is_objc_ptr(homeScreenController)) return 0;
+    if (r_responds(homeScreenController, "createFloatingDockControllerForWindowScene:")) {
+        return r_msg2_main(homeScreenController, "createFloatingDockControllerForWindowScene:", scene, 0, 0, 0);
+    }
+
+    // iOS 27: createFloatingDockControllerIfSupportedForWindowScene: returns
+    // nil unless the hardware is an iPad (it asks for the device class, not
+    // the gate patched above). Do its steps here instead.
+    uint64_t controllerCls = r_class("SBFloatingDockController");
+    uint64_t applicationControllerCls = r_class("SBApplicationController");
+    uint64_t applicationController = r_is_objc_ptr(applicationControllerCls)
+        ? r_msg2_main(applicationControllerCls, "sharedInstance", 0, 0, 0, 0) : 0;
+    if (!r_is_objc_ptr(applicationController) ||
+        !r_responds(homeScreenController, "createFloatingDockControllerIfSupportedForWindowScene:") ||
+        !r_responds(homeScreenController, "_configureFloatingDockController:forWindowScene:") ||
+        !floatingdock_instance_method(controllerCls,
+                                      r_sel("initWithWindowScene:homeScreenContextProvider:applicationController:"))) {
+        printf("[FLOATING-DOCK] no known way to create the controller on this build\n");
         return 0;
     }
-    return r_msg2_main(homeScreenController, "createFloatingDockControllerForWindowScene:", scene, 0, 0, 0);
+    uint64_t controller = r_msg2_main(controllerCls, "alloc", 0, 0, 0, 0);
+    controller = r_is_objc_ptr(controller)
+        ? r_msg2_main(controller, "initWithWindowScene:homeScreenContextProvider:applicationController:",
+                      scene, homeScreenController, applicationController, 0) : 0;
+    if (!r_is_objc_ptr(controller)) return 0;
+    r_msg2_main(homeScreenController, "_configureFloatingDockController:forWindowScene:", controller, scene, 0, 0);
+    if (r_responds(homeScreenController, "updateHomeScreenTraitOverridesForWindowScene:")) {
+        r_msg2_main(homeScreenController, "updateHomeScreenTraitOverridesForWindowScene:", scene, 0, 0, 0);
+    }
+    printf("[FLOATING-DOCK] created the controller directly (iOS 27)\n");
+    return controller;
 }
 
 static uint64_t floatingdock_view_controller(uint64_t controller)
@@ -572,38 +600,33 @@ bool floatingdock_apply_in_session(void)
         log_user("[FLOATING-DOCK] The iPad Dock is still active in SpringBoard.\n");
         return true;
     }
-    // iOS 27's factory checks for iPad hardware itself, so opening the class
-    // gates below would patch SpringBoard and still get no Dock.
-    if (NSProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27) {
-        log_user("[FLOATING-DOCK] iPad Dock isn't adapted to iOS 27 yet. Nothing changed.\n");
+
+    if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
+        log_user("[FLOATING-DOCK] This iPad already has the iPad Dock. No changes were made.\n");
         return false;
     }
 
     uint64_t controllerCls = r_class("SBFloatingDockController");
     uint64_t coverSheetCls = r_class("SBCoverSheetPrimarySlidingViewController");
-    uint64_t workspaceCls = r_class("SBMainWorkspace");
     uint64_t iconControllerCls = r_class("SBIconController");
     uint64_t donorMethod = floatingdock_instance_method(coverSheetCls, r_sel("_canShowWhileLocked"));
     uint64_t donorImp = donorMethod
         ? r_dlsym_call(R_TIMEOUT, "method_getImplementation", donorMethod, 0, 0, 0, 0, 0, 0, 0)
         : 0;
 
-    if (!r_is_objc_ptr(controllerCls) || !r_is_objc_ptr(workspaceCls) ||
-        !r_is_objc_ptr(iconControllerCls) || !donorImp) {
+    if (!r_is_objc_ptr(controllerCls) || !r_is_objc_ptr(iconControllerCls) || !donorImp) {
         log_user("[FLOATING-DOCK] Unsupported SpringBoard build: required Floating Dock classes or BOOL donor are missing. No changes were made.\n");
         return false;
     }
 
-    uint64_t workspace = r_msg2(workspaceCls, "sharedInstance", 0, 0, 0, 0);
-    uint64_t scene = r_is_objc_ptr(workspace) && r_responds(workspace, "mainWindowScene")
-        ? r_msg2(workspace, "mainWindowScene", 0, 0, 0, 0) : 0;
+    uint64_t scene = r_main_window_scene();
     uint64_t iconController = r_msg2(iconControllerCls, "sharedInstance", 0, 0, 0, 0);
     uint64_t sceneDelegate = r_is_objc_ptr(scene) && r_responds(scene, "delegate")
         ? r_msg2(scene, "delegate", 0, 0, 0, 0) : 0;
     uint64_t sceneContext = r_is_objc_ptr(sceneDelegate) && r_responds(sceneDelegate, "_sbWindowSceneContext")
         ? r_msg2(sceneDelegate, "_sbWindowSceneContext", 0, 0, 0, 0) : 0;
 
-    if (!r_is_objc_ptr(workspace) || !r_is_objc_ptr(scene) || !r_is_objc_ptr(iconController) ||
+    if (!r_is_objc_ptr(scene) || !r_is_objc_ptr(iconController) ||
         !r_is_objc_ptr(sceneContext) || !r_responds(sceneContext, "setFloatingDockController:")) {
         log_user("[FLOATING-DOCK] Unsupported SpringBoard build: the active scene cannot host a Floating Dock controller. No changes were made.\n");
         return false;
@@ -750,6 +773,35 @@ bool floatingdock_apply_in_session(void)
     return true;
 }
 
+// SpringBoard makes it once, with the iPad's fixed distance, and sizes the Dock
+// and the home screen above it from this.
+static bool floatingdock_set_margin(uint64_t controller, double points)
+{
+    uint64_t dock = floatingdock_view_controller(controller);
+    if (!r_is_objc_ptr(dock) || !r_responds(dock, "setRequestedVerticalMargin:") ||
+        !r_responds(dock, "requestedVerticalMargin")) return false;
+    double now = 0;
+    bool known = r_msg2_main_struct_ret(dock, "requestedVerticalMargin", &now, sizeof(now),
+                                        NULL, 0, NULL, 0, NULL, 0, NULL, 0);
+    if (known && fabs(now - points) < 0.01) return true;
+    r_msg2_main_raw(dock, "setRequestedVerticalMargin:", &points, sizeof(points), NULL, 0, NULL, 0, NULL, 0);
+    bool ok = r_last_main_ok();
+    printf("[FLOATING-DOCK] distance from the bottom %.1f -> %.1f result=%d\n", now, points, ok);
+    return ok;
+}
+
+bool floatingdock_set_distance_in_session(long points)
+{
+    if (!gFloatingDockApplied) return false;
+    if (points < FLOATING_DOCK_DISTANCE_MIN || points > FLOATING_DOCK_DISTANCE_MAX) points = FLOATING_DOCK_DISTANCE_DEFAULT;
+    if (!floatingdock_set_margin(gFloatingDockControllerHint, points)) {
+        log_user("[FLOATING-DOCK] The iPad Dock's distance from the bottom could not be changed on this iOS build.\n");
+        return false;
+    }
+    (void)floatingdock_relayout_in_session();
+    return true;
+}
+
 bool floatingdock_relayout_in_session(void)
 {
     if (!gFloatingDockApplied || !r_is_objc_ptr(gFloatingDockControllerHint)) return false;
@@ -793,11 +845,8 @@ static bool floatingdock_recover_session(void)
         return false;
     }
 
-    uint64_t workspaceCls = r_class("SBMainWorkspace");
     uint64_t iconControllerCls = r_class("SBIconController");
-    uint64_t workspace = r_is_objc_ptr(workspaceCls) ? r_msg2(workspaceCls, "sharedInstance", 0, 0, 0, 0) : 0;
-    uint64_t scene = r_is_objc_ptr(workspace) && r_responds(workspace, "mainWindowScene")
-        ? r_msg2(workspace, "mainWindowScene", 0, 0, 0, 0) : 0;
+    uint64_t scene = r_main_window_scene();
     uint64_t sceneDelegate = r_is_objc_ptr(scene) && r_responds(scene, "delegate")
         ? r_msg2(scene, "delegate", 0, 0, 0, 0) : 0;
     uint64_t sceneContext = r_is_objc_ptr(sceneDelegate) && r_responds(sceneDelegate, "_sbWindowSceneContext")
@@ -853,6 +902,8 @@ bool floatingdock_stop_in_session(void)
     }
 
     uint64_t reusableControllerHint = gFloatingDockControllerHint;
+    // It is kept and may be used again.
+    (void)floatingdock_set_margin(reusableControllerHint, FLOATING_DOCK_DISTANCE_MIN);
     bool contextRestored = false;
     if (r_is_objc_ptr(gFloatingDockSceneContext) &&
         r_responds(gFloatingDockSceneContext, "setFloatingDockController:")) {

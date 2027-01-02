@@ -20,6 +20,37 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+# The app installs from iOS 17.0 so that people on the versions Cyanide 1.x
+# covers can open it and get sent there (main.m). It runs on iOS 27.0 to 27.2.1
+# only: kexploit/os_version_gate.h, not this value, enforces that.
+export IPHONEOS_DEPLOYMENT_TARGET="${IPHONEOS_DEPLOYMENT_TARGET:-17.0}"
+if ! python3 - "$IPHONEOS_DEPLOYMENT_TARGET" <<'PY_MIN_OS'
+import re, sys
+version = sys.argv[1]
+if not re.fullmatch(r"[0-9]+(?:\.[0-9]+){0,2}", version):
+    sys.exit(1)
+sys.exit(0 if int(version.split(".")[0]) >= 17 else 1)
+PY_MIN_OS
+then
+    echo "error: Cyanide Terminus requires IPHONEOS_DEPLOYMENT_TARGET >= 17.0" >&2
+    exit 1
+fi
+
+BUILD_VERSION=""
+if [ -f "$PWD/Cyanide.xcodeproj/project.pbxproj" ]; then
+    BUILD_VERSION="$(grep -m1 'MARKETING_VERSION' "$PWD/Cyanide.xcodeproj/project.pbxproj" \
+        | sed -E 's/.*MARKETING_VERSION = ([0-9.]+);.*/\1/')"
+fi
+
+check_changelog_version() {
+    local file="$1" expected="$2" actual
+    actual="$(/usr/libexec/PlistBuddy -c 'Print :0:version' "$file" 2>/dev/null || true)"
+    if [ "$actual" != "$expected" ]; then
+        echo "error: $file starts with ${actual:-no version}, expected $expected" >&2
+        return 1
+    fi
+}
+
 # Settings → What's New and the Home card read Cyanide/Changelog.plist. It is
 # ignored and regenerated on every build: a copy left over from an earlier
 # release went into later local and test builds and hid their entries.
@@ -31,11 +62,6 @@ if [ "${CYANIDE_KEEP_CHANGELOG:-0}" = "1" ] && [ -f "$PWD/Cyanide/Changelog.plis
 else
     # An untagged version with its own notes (RELEASE_NOTES_<version>.md or
     # Pending bullets) gets its entry at the top, like a release build.
-    BUILD_VERSION=""
-    if [ -f "$PWD/Cyanide.xcodeproj/project.pbxproj" ]; then
-        BUILD_VERSION="$(grep -m1 'MARKETING_VERSION' "$PWD/Cyanide.xcodeproj/project.pbxproj" \
-            | sed -E 's/.*MARKETING_VERSION = ([0-9.]+);.*/\1/')"
-    fi
     PENDING_FOR_BUILD=""
     if [ -n "$BUILD_VERSION" ]; then
         . "$PWD/scripts/release-notes.sh"
@@ -45,8 +71,11 @@ else
         fi
     fi
     CHANGELOG_PENDING_VERSION="$PENDING_FOR_BUILD" CHANGELOG_PENDING_SKIP_LOG=1 \
-        "$PWD/scripts/gen-changelog.sh" \
-        || echo "==> changelog generation failed (continuing without it)"
+        "$PWD/scripts/gen-changelog.sh"
+fi
+
+if [ -n "$BUILD_VERSION" ] && { [ -f "RELEASE_NOTES_${BUILD_VERSION}.md" ] || [ "${CYANIDE_KEEP_CHANGELOG:-0}" = 1 ]; }; then
+    check_changelog_version Cyanide/Changelog.plist "$BUILD_VERSION"
 fi
 
 # Let the focused shell regression suite exercise resource handling without
@@ -149,7 +178,7 @@ if [ "$SDK_PLATFORM" = "iphonesimulator" ]; then
 fi
 
 if [ "$SCHEME" = "CyanideVPhone" ]; then
-    VPHONE_BRIDGE_SRC="$PWD/vphone-assets/vphone_springboard_bridge.dylib"
+    VPHONE_BRIDGE_SRC="$PWD/build/vphone-bridge/vphone_springboard_bridge.dylib"
     VPHONE_BRIDGE_SOURCE="$PWD/vphone-assets/vphone_springboard_bridge.m"
     VPHONE_BRIDGE_DST="$APP_PATH/vphone_springboard_bridge.dylib"
     if [ -f "$VPHONE_BRIDGE_SOURCE" ]; then
@@ -159,7 +188,7 @@ if [ "$SCHEME" = "CyanideVPhone" ]; then
         mkdir -p "$VPHONE_BRIDGE_BUILD"
         xcrun --sdk iphoneos clang -arch arm64 \
             -isysroot "$VPHONE_BRIDGE_SDK" \
-            -miphoneos-version-min=15.0 \
+            -miphoneos-version-min="$IPHONEOS_DEPLOYMENT_TARGET" \
             -dynamiclib \
             "$VPHONE_BRIDGE_SOURCE" \
             -framework Foundation -framework CoreFoundation -lobjc \
@@ -167,7 +196,7 @@ if [ "$SCHEME" = "CyanideVPhone" ]; then
             -o "$VPHONE_BRIDGE_BUILD/vphone_springboard_bridge.arm64.dylib"
         xcrun --sdk iphoneos clang -arch arm64e \
             -isysroot "$VPHONE_BRIDGE_SDK" \
-            -miphoneos-version-min=15.0 \
+            -miphoneos-version-min="$IPHONEOS_DEPLOYMENT_TARGET" \
             -dynamiclib \
             "$VPHONE_BRIDGE_SOURCE" \
             -framework Foundation -framework CoreFoundation -lobjc \
@@ -197,10 +226,19 @@ if [ -z "$VERSION" ]; then
     exit 1
 fi
 
+# Check the resource actually copied by Xcode, including incremental builds.
+if [ -f "RELEASE_NOTES_${VERSION}.md" ] || [ "${CYANIDE_KEEP_CHANGELOG:-0}" = 1 ]; then
+    check_changelog_version "$APP_PATH/Changelog.plist" "$VERSION"
+fi
+
 # Stamp the packaging time into Info.plist: __DATE__ only changes when the
 # file using it is recompiled, so incremental builds logged stale dates.
 /usr/libexec/PlistBuddy -c "Delete :CyanideBuildDate" "$APP_PATH/Info.plist" >/dev/null 2>&1 || true
 /usr/libexec/PlistBuddy -c "Add :CyanideBuildDate string $(date -u '+%Y-%m-%d %H:%M:%S UTC')" "$APP_PATH/Info.plist"
+
+# Full screen on the iPhone Duo's open screen, whatever Xcode built it.
+. "$PWD/scripts/sdk-stamp.sh"
+stamp_minimum_sdk "$APP_PATH/Cyanide"
 
 IPA_OUT="$PWD/build/${IPA_PREFIX}-${VERSION}.ipa"
 IPA_BASENAME="$(basename "$IPA_OUT")"

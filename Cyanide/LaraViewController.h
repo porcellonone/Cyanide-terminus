@@ -7,6 +7,7 @@
 //
 
 #import <UIKit/UIKit.h>
+#import "installer/CYNotice.h"
 
 typedef NS_ENUM(NSInteger, LaraTool) {
     LaraToolPerformanceHUD,
@@ -21,6 +22,6 @@ typedef NS_ENUM(NSInteger, LaraTool) {
     LaraToolFonts,
 };
 
-@interface LaraViewController : UITableViewController
+@interface LaraViewController : CYToolTableViewController
 - (instancetype)initWithTool:(LaraTool)tool;
 @end

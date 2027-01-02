@@ -4,9 +4,12 @@
 
 #import "supervision.h"
 #import "file_protection.h"
-#import "darksword_ota.h"
+#import "ota_disabler.h"
 #import "../LogTextView.h"
 #import "../kexploit/vnode.h"
+#import "../kexploit/terminus_backend.h"
+#import "../kexploit/terminus_sbx.h"
+#import "../utils/sandbox.h"
 #import <Foundation/Foundation.h>
 #import <errno.h>
 #import <fcntl.h>
@@ -102,6 +105,88 @@ static bool sup_write_all(int fd, NSData *data)
     return true;
 }
 
+static void sup_log_sandbox_probe(const char *dir, const char *path)
+{
+    enum sandbox_filter_type flags = SANDBOX_FILTER_PATH | SANDBOX_CHECK_NO_REPORT;
+    log_user("[SUPERVISION] sandbox_check create(dir)=%d data(path)=%d mode=%d owner=%d\n",
+             sandbox_check(getpid(), "file-write-create", flags, dir),
+             sandbox_check(getpid(), "file-write-data", flags, path),
+             sandbox_check(getpid(), "file-write-mode", flags, path),
+             sandbox_check(getpid(), "file-write-owner", flags, path));
+}
+
+static bool sup_pwrite_all(int fd, NSData *data)
+{
+    const uint8_t *bytes = data.bytes;
+    size_t off = 0;
+    while (off < data.length) {
+        ssize_t n = pwrite(fd, bytes + off, data.length - off, (off_t)off);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) return false;
+        off += (size_t)n;
+    }
+    return true;
+}
+
+// Writes the existing CloudConfigurationDetails.plist inode directly (no new
+// file in the SystemGroup folder — sandbox MAC on some builds blocks create
+// and rename there while allowing write-data on the existing file). Rolls
+// back original bytes on failure and restores mode/owner afterwards.
+static bool sup_write_plist_inplace(NSDictionary *plist, NSString *path,
+                                    mode_t finalMode, uid_t finalUid, gid_t finalGid)
+{
+    NSData *data = [NSPropertyListSerialization dataWithPropertyList:plist format:NSPropertyListBinaryFormat_v1_0 options:0 error:nil];
+    NSData *orig = [NSData dataWithContentsOfFile:path];
+    if (data.length == 0 || !orig) {
+        log_user("[SUPERVISION] in-place: missing original bytes or serialization failed\n");
+        return false;
+    }
+
+    const char *p = path.fileSystemRepresentation;
+    int fd = open(p, O_WRONLY);
+    bool modeWidened = false;
+    if (fd < 0) {
+        struct stat st = {0};
+        mode_t origMode = 0;
+        if (stat(p, &st) == 0) origMode = st.st_mode & 07777;
+        modeWidened = (origMode != 0);
+        if (modeWidened) (void)vnode_apfs_chmod(p, origMode | S_IROTH | S_IWOTH | S_IWUSR);
+        fd = open(p, O_WRONLY);
+    }
+    if (fd < 0) {
+        log_user("[SUPERVISION] in-place open O_WRONLY failed errno=%d\n", errno);
+        sup_log_sandbox_probe(kSupDir.fileSystemRepresentation, p);
+        return false;
+    }
+
+    bool ok = sup_pwrite_all(fd, data) && ftruncate(fd, (off_t)data.length) == 0 && fsync(fd) == 0;
+    int writeErr = errno;
+    if (!ok && orig.length > 0) {
+        // Best-effort in-place rollback to the exact original bytes.
+        bool rolled = sup_pwrite_all(fd, orig) && ftruncate(fd, (off_t)orig.length) == 0 && fsync(fd) == 0;
+        log_user("[SUPERVISION] in-place write failed errno=%d; rollback=%d\n", writeErr, rolled);
+    }
+    close(fd);
+
+    (void)modeWidened;
+    {
+        struct stat st = {0};
+        if (stat(p, &st) == 0 && (st.st_mode & 07777) != finalMode)
+            (void)vnode_apfs_chmod(p, finalMode);
+        if (stat(p, &st) == 0 && (st.st_uid != finalUid || st.st_gid != finalGid))
+            (void)vnode_apfs_chown(p, finalUid, finalGid);
+    }
+
+    NSDictionary *verify = [NSDictionary dictionaryWithContentsOfFile:path];
+    bool verified = ok && verify && [verify isEqualToDictionary:plist];
+    if (!verified) {
+        log_user("[SUPERVISION] in-place verify failed (write=%d) — caller will try temp+rename\n", ok);
+        return false;
+    }
+    log_user("[SUPERVISION] wrote %s in place (%lu bytes)\n", kSupFileName.UTF8String, (unsigned long)data.length);
+    return true;
+}
+
 // Temp file + rename, with the original owner and mode. The folder is
 // widened only if this app can't write it, and narrowed again afterwards
 // (recorded first, so an interrupted write is undone next time).
@@ -119,6 +204,17 @@ static bool sup_write_plist(NSDictionary *plist, NSPropertyListFormat format)
     NSString *path = sup_plist_path();
     NSString *temp = [kSupDir stringByAppendingPathComponent:kSupTempName];
 
+    // iOS 27: the /private/var token doesn't cover system group containers. Ask
+    // for this folder, which covers the plist and the temp file in it.
+    if (terminus_backend_target_supported() &&
+        sandbox_check(getpid(), "file-write-data", SANDBOX_FILTER_PATH | SANDBOX_CHECK_NO_REPORT,
+                      path.fileSystemRepresentation) != 0) {
+        NSString *grantError = nil;
+        bool granted = terminus_sbx_grant_path(dir, &grantError);
+        log_user("[SUPERVISION] access to the profiles folder: granted=%d%s%s\n", granted,
+                 grantError ? " " : "", grantError ? grantError.UTF8String : "");
+    }
+
     struct stat dirStat = {0};
     if (stat(dir, &dirStat) != 0) {
         printf("[SUPERVISION] stat folder failed errno=%d\n", errno);
@@ -129,9 +225,9 @@ static bool sup_write_plist(NSDictionary *plist, NSPropertyListFormat format)
     mode_t finalMode = existed ? (fileStat.st_mode & 07777) : 0644;
     uid_t finalUid = existed ? fileStat.st_uid : dirStat.st_uid;
     gid_t finalGid = existed ? fileStat.st_gid : dirStat.st_gid;
-    printf("[SUPERVISION] folder uid=%u gid=%u mode=%o; file existed=%d uid=%u gid=%u mode=%o\n",
-           dirStat.st_uid, dirStat.st_gid, dirStat.st_mode & 07777,
-           existed, finalUid, finalGid, finalMode);
+    printf("[SUPERVISION] folder uid=%u gid=%u mode=%o flags=%#x; file existed=%d uid=%u gid=%u mode=%o flags=%#x\n",
+           dirStat.st_uid, dirStat.st_gid, dirStat.st_mode & 07777, dirStat.st_flags,
+           existed, finalUid, finalGid, finalMode, existed ? fileStat.st_flags : 0);
 
     bool widened = false;
     if (access(dir, W_OK | X_OK) != 0) {
@@ -146,12 +242,45 @@ static bool sup_write_plist(NSDictionary *plist, NSPropertyListFormat format)
         widened = true;
     }
 
+    // An immutable/append file or folder returns EPERM for open, rename and
+    // even owned writes, regardless of the mode and owner. The plist itself
+    // is normally mobile-owned, so its flags can be cleared here. A folder
+    // owned by nobody/root can't be unlocked with lchflags; report its flags
+    // so the sandbox probe below is not the only clue in a log.
+    unsigned int dirLockFlags = 0, fileLockFlags = 0;
+    if (dirStat.st_flags & cy_lock_flags_mask()) {
+        if (!cy_clear_lock_flags(dir, &dirLockFlags)) {
+            log_user("[SUPERVISION] could not clear folder lock flags %#x (owner %u) errno=%d\n",
+                     dirLockFlags, dirStat.st_uid, errno);
+        }
+    }
+    if (existed && !cy_clear_lock_flags(path.fileSystemRepresentation, &fileLockFlags)) {
+        log_user("[SUPERVISION] could not clear file lock flags %#x errno=%d\n",
+                 fileLockFlags, errno);
+    }
+
+    if (existed && terminus_backend_is_active()) {
+        if (sup_write_plist_inplace(plist, path, finalMode, finalUid, finalGid)) {
+            if (fileLockFlags)
+                (void)cy_restore_lock_flags(path.fileSystemRepresentation, fileLockFlags);
+            if (dirLockFlags)
+                (void)cy_restore_lock_flags(dir, dirLockFlags);
+            if (widened && !sup_restore_dir_mode(dirStat.st_mode)) return false;
+            return true;
+        }
+        sup_log_sandbox_probe(dir, path.fileSystemRepresentation);
+    }
+
     bool ok = false;
     int fd = -1;
     do {
         unlink(temp.fileSystemRepresentation);
         fd = open(temp.fileSystemRepresentation, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-        if (fd < 0) { printf("[SUPERVISION] open temp failed errno=%d\n", errno); break; }
+        if (fd < 0) {
+            log_user("[SUPERVISION] open temp failed errno=%d\n", errno);
+            sup_log_sandbox_probe(dir, path.fileSystemRepresentation);
+            break;
+        }
         if (!cy_match_protection_class(fd, cy_protection_class_of(path.fileSystemRepresentation), "SUPERVISION")) break;
         if (!sup_write_all(fd, data)) { printf("[SUPERVISION] write failed errno=%d\n", errno); break; }
         // Owner can chmod its own file; the kernel route is only a fallback
@@ -180,7 +309,8 @@ static bool sup_write_plist(NSDictionary *plist, NSPropertyListFormat format)
             break;
         }
         if (rename(temp.fileSystemRepresentation, path.fileSystemRepresentation) != 0) {
-            printf("[SUPERVISION] rename failed errno=%d\n", errno);
+            log_user("[SUPERVISION] rename failed errno=%d\n", errno);
+            sup_log_sandbox_probe(dir, path.fileSystemRepresentation);
             break;
         }
         printf("[SUPERVISION] wrote %s (%lu bytes)\n", kSupFileName.UTF8String, (unsigned long)data.length);
@@ -189,6 +319,10 @@ static bool sup_write_plist(NSDictionary *plist, NSPropertyListFormat format)
 
     if (fd >= 0) close(fd);
     if (!ok) unlink(temp.fileSystemRepresentation);
+    if (existed && fileLockFlags)
+        (void)cy_restore_lock_flags(path.fileSystemRepresentation, fileLockFlags);
+    if (dirLockFlags)
+        (void)cy_restore_lock_flags(dir, dirLockFlags);
     // A folder left world-writable is a failure even if the rename landed.
     if (widened && !sup_restore_dir_mode(dirStat.st_mode)) ok = false;
     return ok;
@@ -203,7 +337,7 @@ static SupervisionState sup_state_of(NSDictionary *plist)
 
 SupervisionState supervision_read_state(void)
 {
-    if (!darksword_prepare_var_rw()) {
+    if (!prepare_var_rw()) {
         printf("[SUPERVISION] no /private/var access\n");
         return SupervisionStateUnknown;
     }
@@ -225,7 +359,7 @@ static void sup_put(NSMutableDictionary *plist, NSString *key, id value)
 
 bool supervision_set(bool supervised)
 {
-    if (!darksword_prepare_var_rw()) {
+    if (!prepare_var_rw()) {
         log_user("[SUPERVISION] No /private/var access (sandbox could not be lifted).\n");
         return false;
     }

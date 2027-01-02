@@ -250,6 +250,18 @@ void ds_keepalive_apply_enabled(BOOL enabled)
     }
 }
 
+void ds_keepalive_release_idle(void)
+{
+    @synchronized (ds_keepalive_lock()) {
+        if (!gKeepAlivePlayer && !gKeepAliveRunning) return;
+        [gKeepAlivePlayer stop];
+        gKeepAlivePlayer = nil;
+        gKeepAliveRunning = NO;
+        ds_keepalive_deactivate_session();
+        log_user("[APP] Keep Alive released: nothing needs Cyanide in the background.\n");
+    }
+}
+
 BOOL ds_keepalive_is_running(void)
 {
     @synchronized (ds_keepalive_lock()) {

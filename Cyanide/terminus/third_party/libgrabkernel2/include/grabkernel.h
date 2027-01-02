@@ -13,6 +13,9 @@
 // Grab the kernelcache for the current device and save it to outPath
 bool grab_kernelcache(NSString *outPath);
 bool grab_kernelcache_for(NSString *osStr, NSString *build, NSString *modelIdentifier, NSString *boardConfig, NSString *outPath);
+// Why the most recent grab_* call failed (nil after a successful grab or
+// before the first call). Useful for showing more than "download failed".
+NSString *grab_kernelcache_last_error(void);
 
 // Grab the kernelcache, SPTM and TXM for the current device and save them to outDir
 bool grab_images(NSString *outDir);
@@ -26,4 +29,3 @@ bool grab_kernelcache_for_build_number(NSString *build, NSString *outPath);
 int grabkernel(char *downloadPath, int isResearchKernel);
 
 #endif /* grabkernel_h */
-

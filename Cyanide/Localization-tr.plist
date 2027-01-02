@@ -85,12 +85,110 @@
 	</array>
 	<key>strings</key>
 	<dict>
+		<key>Apply Again</key>
+		<string>Tekrar uygula</string>
+		<key>Re-apply All</key>
+		<string>Tümünü tekrar uygula</string>
+		<key>Re-apply Pending</key>
+		<string>Tekrar uygulama bekliyor</string>
+		<key>RE-APPLY PENDING</key>
+		<string>TEKRAR UYGULAMA BEKLİYOR</string>
+		<key>Active; will be applied again</key>
+		<string>Etkin; tekrar uygulanacak</string>
+		<key>Active</key>
+		<string>Etkin</string>
+		<key>Already active, so Confirm leaves them alone. To apply them again too, tap Re-apply All in Packages.</key>
+		<string>Zaten etkinler, Onayla bunlara dokunmaz. Bunları da tekrar uygulamak için Paketler'de Tümünü tekrar uygula'ya dokun.</string>
+		<key>Crash logs and app caches</key>
+		<string>Çökme günlükleri ve uygulama önbellekleri</string>
+		<key>Delete crash logs</key>
+		<string>Çökme günlüklerini sil</string>
+		<key>Inspect processes without kernel access</key>
+		<string>Süreçleri çekirdek erişimi olmadan inceleyin</string>
 		<key>Invalid request.</key>
 		<string>Geçersiz istek.</string>
 		<key>Another Location Services request came first.</key>
 		<string>Başka bir Konum Servisleri isteği önce geldi.</string>
 		<key>A newer Location Services request replaced this one.</key>
 		<string>Daha yeni bir Konum Servisleri isteği bunun yerini aldı.</string>
+		<key>Crash logs can only be read with kernel access. Tap here to run Terminus.</key>
+		<string>Çökme günlükleri yalnızca çekirdek erişimiyle okunabilir. Terminus'u çalıştırmak için buraya dokunun.</string>
+		<key>Connecting to SpringBoard. This can take about a minute. Keep Cyanide open.</key>
+		<string>SpringBoard'a bağlanılıyor. Bu yaklaşık bir dakika sürebilir. Cyanide'ı açık tutun.</string>
+		<key>Reading the current value…</key>
+		<string>Geçerli değer okunuyor…</string>
+		<key>Allow Updates Again</key>
+		<string>Güncellemelere Yeniden İzin Ver</string>
+		<key>Block Updates</key>
+		<string>Güncellemeleri Engelle</string>
+		<key>Updates are allowed again. Restart the device to finish.</key>
+		<string>Güncellemelere yeniden izin verildi. Tamamlamak için aygıtı yeniden başlatın.</string>
+		<key>Updates are blocked after a restart. An update message that is already shown can stay.</key>
+		<string>Güncellemeler yeniden başlatmanın ardından engellenir. Zaten gösterilen bir güncelleme mesajı kalabilir.</string>
+		<key>Updates are blocked. This works from the next restart on.</key>
+		<string>Güncellemeler engellendi. Bir sonraki yeniden başlatmadan itibaren geçerlidir.</string>
+		<key>Updates are not blocked.</key>
+		<string>Güncellemeler engellenmiyor.</string>
+		<key>This isn't supported on the iPhone 11 family and iPhone SE (2nd generation) on iOS 27 yet. Nothing was changed.</key>
+		<string>Bu, iOS 27 yüklü iPhone 11 ailesinde ve iPhone SE’de (2. nesil) henüz desteklenmiyor. Hiçbir şey değiştirilmedi.</string>
+		<key>The file could not be read.</key>
+		<string>Dosya okunamadı.</string>
+		<key>Parallax</key>
+		<string>Paralaks</string>
+		<key>AirDrop for Everyone</key>
+		<string>Herkes için AirDrop</string>
+		<key>Liquid Glass</key>
+		<string>Liquid Glass</string>
+		<key>Turn Off Parallax</key>
+		<string>Paralaksı Kapat</string>
+		<key>Restore Parallax</key>
+		<string>Paralaksı Geri Yükle</string>
+		<key>Remove the 10-Minute Limit</key>
+		<string>10 Dakika Sınırını Kaldır</string>
+		<key>Restore the 10-Minute Limit</key>
+		<string>10 Dakika Sınırını Geri Yükle</string>
+		<key>Remove Dock Highlight</key>
+		<string>Dock Parlaklığını Kaldır</string>
+		<key>Remove Folder Highlights</key>
+		<string>Klasör Parlaklığını Kaldır</string>
+		<key>Remove Widget Highlights</key>
+		<string>Widget Parlaklığını Kaldır</string>
+		<key>Remove Glass Shadows</key>
+		<string>Cam Gölgelerini Kaldır</string>
+		<key>Dock Without Glass</key>
+		<string>Camsız Dock</string>
+		<key>Lock Screen Without Glass</key>
+		<string>Camsız Kilit Ekranı</string>
+		<key>Apply Glass Settings</key>
+		<string>Cam Ayarlarını Uygula</string>
+		<key>Restore All Glass</key>
+		<string>Tüm Camı Geri Yükle</string>
+		<key>Parallax is turned off. Respring now to apply?</key>
+		<string>Paralaks kapatıldı. Uygulamak için şimdi respring yapılsın mı?</string>
+		<key>Parallax is back to normal. Respring now to apply?</key>
+		<string>Paralaks normale döndü. Uygulamak için şimdi respring yapılsın mı?</string>
+		<key>Parallax is turned off.</key>
+		<string>Paralaks kapalı.</string>
+		<key>Parallax is on.</key>
+		<string>Paralaks açık.</string>
+		<key>The 10-minute limit is removed. Now choose Everyone in the AirDrop settings.</key>
+		<string>10 dakika sınırı kaldırıldı. Şimdi AirDrop ayarlarında Herkes’i seçin.</string>
+		<key>The 10-minute limit is back. Check who can send to you in the AirDrop settings.</key>
+		<string>10 dakika sınırı geri geldi. AirDrop ayarlarında size kimlerin gönderebileceğini kontrol edin.</string>
+		<key>The 10-minute limit is removed.</key>
+		<string>10 dakika sınırı kaldırılmış.</string>
+		<key>The 10-minute limit is active.</key>
+		<string>10 dakika sınırı etkin.</string>
+		<key>The glass settings are saved. Respring now to apply?</key>
+		<string>Cam ayarları kaydedildi. Uygulamak için şimdi respring yapılsın mı?</string>
+		<key>The glass is back to normal. Respring now to apply?</key>
+		<string>Cam normale döndü. Uygulamak için şimdi respring yapılsın mı?</string>
+		<key>The switches now show the saved settings.</key>
+		<string>Anahtarlar artık kayıtlı ayarları gösteriyor.</string>
+		<key>Root Access needs kernel access. Pull down to start a run.</key>
+		<string>Root erişimi için çekirdek erişimi gerekir. Başlatmak için aşağı çekin.</string>
+		<key>System Cleanup</key>
+		<string>Sistem Temizliği</string>
 		<key>The Location Services request was superseded before it finished.</key>
 		<string>Konum Servisleri isteği bitmeden önce başka bir istekle değiştirildi.</string>
 		<key>The Location Services retry was superseded before it finished.</key>
@@ -109,14 +207,6 @@
 		<string>3 uygulama sınırı</string>
 		<key>@_kolbicz</key>
 		<string>@_kolbicz</string>
-		<key>A18 bounded search</key>
-		<string>A18 sınırlı araması</string>
-		<key>A18 exploit path</key>
-		<string>A18 exploit yöntemi</string>
-		<key>A18 interleaved search</key>
-		<string>A18 dönüşümlü araması</string>
-		<key>A18 memory shaping</key>
-		<string>A18 bellek düzenleme</string>
 		<key>About</key>
 		<string>Hakkında</string>
 		<key>Access</key>
@@ -173,8 +263,10 @@
 		<string>Değişiklikler uygulansın mı?</string>
 		<key>Apply Installer changes right away</key>
 		<string>Yükleyici değişikliklerini hemen uygula</string>
-		<key>Apply Lock Screen Duration</key>
+		<key>Apply Lock Screen Timeout</key>
 		<string>Kilit ekranı süresini uygula</string>
+		<key>Apply only this tweak now? The rest of the queue stays as it is.</key>
+		<string>Şimdi yalnızca bu tweak uygulansın mı? Kuyruğun geri kalanı olduğu gibi kalır.</string>
 		<key>Apply Now</key>
 		<string>Şimdi uygula</string>
 		<key>Apply Pairing Override</key>
@@ -183,10 +275,6 @@
 		<string>Stili şimdi uygula</string>
 		<key>Apps in use are left alone.</key>
 		<string>Kullanılan uygulamalar atlanır.</string>
-		<key>Arrange icons by page</key>
-		<string>Simgeleri sayfaya göre düzenle</string>
-		<key>Arrange pages</key>
-		<string>Sayfaları düzenle</string>
 		<key>Auto Refresh</key>
 		<string>Otomatik yenileme</string>
 		<key>Auto-add Dock app</key>
@@ -237,6 +325,86 @@
 		<string>Santigrat</string>
 		<key>Center X offset</key>
 		<string>Merkez X ofseti</string>
+		<key>Live tweaks running</key>
+		<string>Çalışan canlı tweak’ler</string>
+		<key>They stop when you close Cyanide.</key>
+		<string>Cyanide’i kapattığınızda dururlar.</string>
+		<key>Turn Off</key>
+		<string>Kapat</string>
+		<key>Disconnecting from SpringBoard</key>
+		<string>SpringBoard bağlantısı kesiliyor</string>
+		<key>Stay in Cyanide until it's done.</key>
+		<string>Bitene kadar Cyanide'de kalın.</string>
+		<key>At the highest value icons are circles. Lower values keep more of their usual shape; icons can't be squarer than usual. Run Cyanide after changing it.</key>
+		<string>En yüksek değerde simgeler daire olur. Daha düşük değerler normal şekli daha çok korur; simgeler normalden daha köşeli olamaz. Değiştirdikten sonra Cyanide'ı çalıştırın.</string>
+		<key>Roundness</key>
+		<string>Yuvarlaklık</string>
+		<key>Activate Anyway</key>
+		<string>Yine de etkinleştir</string>
+		<key>No longer part of Cyanide.</key>
+		<string>Artık Cyanide'ın parçası değil.</string>
+		<key>Close jinsb if it is open, then respring (or reboot) and reopen Cyanide. jinsb leaves SpringBoard exception handlers behind.</key>
+		<string>Açıksa jinsb'yi kapatın, respring yapın (veya yeniden başlatın) ve Cyanide'ı yeniden açın. jinsb, SpringBoard'da istisna işleyicileri bırakır.</string>
+		<key>Respring (or reboot), then reopen Cyanide. Another tweak tool left SpringBoard exception handlers behind.</key>
+		<string>Respring yapın (veya yeniden başlatın) ve Cyanide'ı yeniden açın. Başka bir tweak aracı SpringBoard'da istisna işleyicileri bırakmış.</string>
+		<key>Icon Layout Backup</key>
+		<string>Simge Düzeni Yedeği</string>
+		<key>Bring your icons back after a respring or restart</key>
+		<string>Respring veya yeniden başlatma sonrası simgelerinizi geri getirin</string>
+		<key>Saves where your icons are: home screen pages, folders, widgets and the Dock. After one Cyanide run it saves again each time you open an app or lock the device, even with Cyanide closed.
+
+If your icons have moved after a respring or restart, run Cyanide before you apply anything else. It asks whether to restore the saved layout or keep the current one. The layout from before a restore is kept too, so you can go back to it.
+
+Saving stops with a respring or restart and starts again with the next Cyanide run.</key>
+		<string>Simgelerinizin yerini kaydeder: ana ekran sayfaları, klasörler, araç takımları ve Dock. Bir Cyanide çalıştırmasından sonra, Cyanide kapalıyken bile her uygulama açtığınızda veya aygıtı kilitlediğinizde yeniden kaydeder.
+
+Respring veya yeniden başlatma sonrası simgeleriniz yer değiştirdiyse başka bir şey uygulamadan önce Cyanide'ı çalıştırın. Kayıtlı düzenin geri yüklenmesini mi yoksa geçerli düzenin korunmasını mı istediğinizi sorar. Geri yüklemeden önceki düzen de saklanır, böylece ona dönebilirsiniz.
+
+Kaydetme, respring veya yeniden başlatmayla durur ve bir sonraki Cyanide çalıştırmasıyla yeniden başlar.</string>
+		<key>Restore Icon Layout?</key>
+		<string>Simge Düzeni Geri Yüklensin mi?</string>
+		<key>Replace Saved Icon Layout?</key>
+		<string>Kayıtlı Simge Düzeni Değiştirilsin mi?</string>
+		<key>Cyanide has a saved icon layout. Restore it if your icons have moved, or keep the current one, which then replaces it.</key>
+		<string>Cyanide'da kayıtlı bir simge düzeni var. Simgeleriniz yer değiştirdiyse geri yükleyin veya geçerli düzeni koruyun; bu durumda kayıtlı olanın yerini alır.</string>
+		<key>Other tweaks are already active, so the saved icon layout can't be restored now. To restore it, respring first and then run Cyanide again.</key>
+		<string>Başka tweak'ler zaten etkin olduğundan kayıtlı simge düzeni şu anda geri yüklenemez. Geri yüklemek için önce respring yapın, ardından Cyanide'ı yeniden çalıştırın.</string>
+		<key>Restore Saved Layout</key>
+		<string>Kayıtlı Düzeni Geri Yükle</string>
+		<key>Keep Current Layout</key>
+		<string>Geçerli Düzeni Koru</string>
+		<key>Undo Last Restore</key>
+		<string>Son Geri Yüklemeyi Geri Al</string>
+		<key>Save Current Layout</key>
+		<string>Geçerli Düzeni Kaydet</string>
+		<key>More recent apps make the Dock's icons smaller when it is full. New places fill as you open apps.</key>
+		<string>Daha fazla son uygulama, Dock doluyken simgeleri küçültür. Yeni yerler uygulama açtıkça dolar.</string>
+		<key>Home Screen</key>
+		<string>Ana Ekran</string>
+		<key>Open folders</key>
+		<string>Açık klasörler</string>
+		<key>App Library</key>
+		<string>Uygulama Arşivi</string>
+		<key>Distance from bottom</key>
+		<string>Alttan uzaklık</string>
+		<key>Choose where icons are round. The small icons on closed folders and in App Library groups keep their usual shape.</key>
+		<string>Simgelerin nerede yuvarlak olacağını seçin. Kapalı klasörlerdeki ve Uygulama Arşivi gruplarındaki küçük simgeler normal şeklini korur.</string>
+		<key>A larger distance moves the Dock up, away from the bottom edge and its round corners.</key>
+		<string>Daha büyük bir uzaklık Dock'u yukarı, alt kenardan ve yuvarlak köşelerinden uzağa taşır.</string>
+		<key>Recent apps</key>
+		<string>Son uygulamalar</string>
+		<key>Show recent apps</key>
+		<string>Son uygulamaları göster</string>
+		<key>App Library button</key>
+		<string>Uygulama Arşivi düğmesi</string>
+		<key>Always show the empty slider</key>
+		<string>Boş kaydırıcıyı her zaman göster</string>
+		<key>Empty slider</key>
+		<string>Boş kaydırıcı</string>
+		<key>Shows where you can swipe to move quickly through your pages, like the empty slider you see while editing the Home Screen. With the Search button turned on in iOS Settings, it is there anyway.</key>
+		<string>Sayfalar arasında hızla geçmek için nereyi kaydırabileceğinizi gösterir; Ana Ekran’ı düzenlerken gördüğünüz boş kaydırıcı gibi. iOS Ayarları’nda Ara düğmesi açıksa zaten görünür.</string>
+		<key>Background opacity</key>
+		<string>Arka plan opaklığı</string>
 		<key>Change Type</key>
 		<string>Türü değiştir</string>
 		<key>Changes are locked.</key>
@@ -353,8 +521,8 @@
 		<string>DEVRE DIŞI</string>
 		<key>Discard</key>
 		<string>Vazgeç</string>
-		<key>Discard all pending activation / deactivation changes.</key>
-		<string>Bekleyen tüm etkinleştirme ve devre dışı bırakma değişikliklerinden vazgeç.</string>
+		<key>Active tweaks stay on. Tweaks waiting for activation are switched off, and planned deactivations are dropped.</key>
+		<string>Etkin tweak'ler açık kalır. Etkinleştirilmeyi bekleyenler kapatılır, planlanan devre dışı bırakmalar iptal edilir.</string>
 		<key>Discard Changes</key>
 		<string>Değişikliklerden vazgeç</string>
 		<key>Discard Changes?</key>
@@ -425,8 +593,6 @@
 		<string>Bu klasörü filtrele</string>
 		<key>Finding Apps</key>
 		<string>Uygulamalar aranıyor…</string>
-		<key>First page icons</key>
-		<string>İlk sayfa simgeleri</string>
 		<key>Folder Size</key>
 		<string>Klasör boyutu</string>
 		<key>Folders to Clean</key>
@@ -489,6 +655,14 @@
 		<string>Ek ana ekran yerleşimi ayarları</string>
 		<key>Home rows</key>
 		<string>Ana ekran satırları</string>
+		<key>Separate landscape grid</key>
+		<string>Ayrı yatay ızgara</string>
+		<key>Landscape columns</key>
+		<string>Yatay sütunlar</string>
+		<key>Landscape rows</key>
+		<string>Yatay satırlar</string>
+		<key>Off: landscape uses the portrait grid turned around.</key>
+		<string>Kapalı: Yatay konumda döndürülmüş dikey ızgara kullanılır.</string>
 		<key>Home scale %</key>
 		<string>Ana ekran ölçeği (%)</string>
 		<key>How to write Cyanide tweaks</key>
@@ -511,6 +685,10 @@
 		<string>Tema arşivini içe aktar (ZIP/DEB)…</string>
 		<key>Import Theme Folder…</key>
 		<string>Tema klasörünü içe aktar…</string>
+		<key>One-Time Changes</key>
+		<string>Tek seferlik değişiklikler</string>
+		<key>These save a change once, straight from their own page. They don't go through the queue or Apply Tweaks.</key>
+		<string>Değişikliği kendi sayfalarından bir kez kaydeder. Kuyruğu veya ince ayar uygulama adımını kullanmazlar.</string>
 		<key>In Development</key>
 		<string>Geliştiriliyor</string>
 		<key>Include Dock</key>
@@ -551,6 +729,8 @@
 		<string>Anahtar zaten var</string>
 		<key>Language</key>
 		<string>Dil</string>
+		<key>Licenses</key>
+		<string>Lisanslar</string>
 		<key>Language changed</key>
 		<string>Dil değiştirildi</string>
 		<key>Lara</key>
@@ -585,7 +765,7 @@
 		<string>Konum Servisleri açık</string>
 		<key>Location Simulator</key>
 		<string>Konum simülatörü</string>
-		<key>Lock Screen Duration</key>
+		<key>Lock Screen Timeout</key>
 		<string>Kilit ekranı süresi</string>
 		<key>Log</key>
 		<string>Günlük</string>
@@ -625,6 +805,8 @@
 		<string>Bu uygulamaya ait kapsayıcı bulunamadı.</string>
 		<key>Not a regular file.</key>
 		<string>Normal bir dosya değil.</string>
+		<key>Not yet available</key>
+		<string>Henüz kullanılamıyor</string>
 		<key>Not Now</key>
 		<string>Şimdi değil</string>
 		<key>Not Saved</key>
@@ -651,14 +833,10 @@
 		<string>Özgünler</string>
 		<key>OTA Updates</key>
 		<string>OTA güncellemeleri</string>
-		<key>Other page icons</key>
-		<string>Diğer sayfaların simgeleri</string>
 		<key>Overwrite</key>
 		<string>Üzerine yaz</string>
 		<key>Packages</key>
 		<string>Paketler</string>
-		<key>Page icon counts</key>
-		<string>Sayfa başına simge sayısı</string>
 		<key>Passcode Style</key>
 		<string>Parola stili</string>
 		<key>Performance HUD</key>
@@ -769,6 +947,12 @@
 		<string>Geri al</string>
 		<key>Review Folders</key>
 		<string>Klasörleri incele</string>
+		<key>Close Cyanide?</key>
+		<string>Cyanide kapatılsın mı?</string>
+		<key>Close Cyanide</key>
+		<string>Cyanide’ı Kapat</string>
+		<key>To apply more tweaks, close Cyanide and open it again. No restart is needed. Tweaks you turned on in this run stay queued; add anything else to the queue again.</key>
+		<string>Daha fazla tweak uygulamak için Cyanide’ı kapatıp yeniden açın. Yeniden başlatma gerekmez. Bu çalıştırmada açtığınız tweak’ler kuyrukta kalır; diğerlerini yeniden ekleyin.</string>
 		<key>Run Again</key>
 		<string>Yeniden çalıştır</string>
 		<key>Run Exploit</key>
@@ -911,8 +1095,6 @@
 		<string>Denetim</string>
 		<key>Switch to Fastest</key>
 		<string>En Hızlı’ya geç</string>
-		<key>Switch to pe_v3</key>
-		<string>pe_v3’e geç</string>
 		<key>Switcher style</key>
 		<string>Uygulama değiştirici stili</string>
 		<key>System</key>
@@ -947,8 +1129,6 @@
 		<string>Üst Y ofseti</string>
 		<key>Traffic History</key>
 		<string>Ağ trafiği geçmişi</string>
-		<key>Try the pe_v3 exploit path?</key>
-		<string>pe_v3 exploit yöntemi denensin mi?</string>
 		<key>Turn system services off and on</key>
 		<string>Sistem servislerini aç/kapat</string>
 		<key>Turning Off Location Services</key>
@@ -983,6 +1163,8 @@
 		<string>Baş aşağı</string>
 		<key>Use Original</key>
 		<string>Özgünü kullan</string>
+		<key>Use the tweak packages for now</key>
+		<string>Şimdilik tweak paketlerini kullanın</string>
 		<key>Use watchOS Range 99/23/10/6</key>
 		<string>watchOS 99/23/10/6 aralığını kullan</string>
 		<key>Verbose logging</key>

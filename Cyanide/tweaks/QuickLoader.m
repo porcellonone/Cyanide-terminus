@@ -8,7 +8,6 @@
 #import "RepoTweaks.h"
 #import "remote_objc.h"
 #import "../TaskRop/RemoteCall.h"
-#import "../utils/file.h"
 #import "../SettingsViewController.h"
 #import <stdio.h>
 #import <unistd.h>
@@ -21,8 +20,6 @@
 
 extern uint64_t r_nsstr_retained(const char *str);
 
-static NSString * const kQuickLoaderHideHomeBarMaterialKitAssets =
-    @"/System/Library/PrivateFrameworks/MaterialKit.framework/Assets.car";
 
 // ==========================================
 // 1: 64-Bit Pointer Translation Helpers
@@ -538,6 +535,7 @@ bool quickloader_run_js_string(NSString *jsCode) {
     if (!jsCode || jsCode.length == 0) return false;
 
     __block bool ok = true;
+    __block BOOL unsupportedPageZeroAttempted = NO;
     uint64_t runGeneration = quickloader_begin_run_generation();
     bool completed = quickloader_perform_sync_timeout(^{
         if (!quickloader_generation_is_current(runGeneration)) return;
@@ -638,29 +636,11 @@ bool quickloader_run_js_string(NSString *jsCode) {
                 log_user("[QuickLoader] dz_zero_system_file_page missing path.\n");
                 return @(NO);
             }
-            // Only the Hide Home Bar asset: this zeroes a page of a system
-            // file in the page cache, so a script must not aim it elsewhere.
-            if (![path isEqualToString:kQuickLoaderHideHomeBarMaterialKitAssets]) {
-                log_user("[QuickLoader] dz_zero_system_file_page refused for %s (not allowlisted).\n",
-                         path.UTF8String);
-                return @(NO);
-            }
-            uint64_t offset = offsetValue ? js_to_uint64(offsetValue) : 0;
-            // Only the page Hide Home Bar zeroes; see the same check in RepoTweaks.m.
-            if (offset != 0) {
-                log_user("[QuickLoader] dz_zero_system_file_page refused: only offset 0 is allowed.\n");
-                return @(NO);
-            }
-            log_user("[QuickLoader] Stable page-zero request: %s offset=%llu\n",
-                     path.UTF8String,
-                     (unsigned long long)offset);
-            int rc = zero_system_file_page(path.UTF8String, (off_t)offset);
-            if (rc == 0 &&
-                offset == 0 &&
-                [path isEqualToString:kQuickLoaderHideHomeBarMaterialKitAssets]) {
-                settings_note_hide_home_bar_respring_pending();
-            }
-            return @(rc == 0);
+            // iOS 27 only tints the home bar with the one file scripts could
+            // blank here, and the page writer for older versions is gone.
+            unsupportedPageZeroAttempted = YES;
+            log_user("[QuickLoader] dz_zero_system_file_page isn't available on iOS 27: use Hide Home Bar in Settings.\n");
+            return @(NO);
         };
 
         context[@"r_pref_num"] = ^NSNumber*(NSString *key) {
@@ -745,8 +725,11 @@ bool quickloader_run_js_string(NSString *jsCode) {
 
         log_user("[JS Engine] Executing user script...\n");
         [context evaluateScript:jsCode];
-        if (context.exception) {
+        if (context.exception || unsupportedPageZeroAttempted) {
             ok = false;
+            if (unsupportedPageZeroAttempted) {
+                log_user("[QuickLoader] Script FAILED: system page zero is unavailable on iOS 27. Use Settings -> Hide Home Bar instead.\n");
+            }
         } else {
             log_user("[JS Engine] Execution complete.\n");
         }
@@ -763,6 +746,21 @@ bool quickloader_run_js_string(NSString *jsCode) {
 // ==========================================
 // Teardown engine
 // ==========================================
+bool quickloader_has_active_timers(void) {
+    pthread_mutex_lock(&g_quickloader_queue_lock);
+    bool active = !g_quickloader_shutting_down && g_quickloader_timers.count > 0;
+    pthread_mutex_unlock(&g_quickloader_queue_lock);
+    return active;
+}
+
+void quickloader_request_stop(void) {
+    pthread_mutex_lock(&g_quickloader_queue_lock);
+    g_quickloader_shutting_down = 1;
+    NSArray *sources = quickloader_detach_timer_sources_locked(g_quickloader_timers);
+    pthread_mutex_unlock(&g_quickloader_queue_lock);
+    quickloader_cancel_timer_sources(sources);
+}
+
 bool quickloader_stop_in_session(void) {
     //Order timers to stop
     quickloader_set_shutting_down(YES);

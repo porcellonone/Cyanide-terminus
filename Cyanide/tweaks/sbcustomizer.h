@@ -8,11 +8,13 @@
 
 #import <stdbool.h>
 
-bool sbcustomizer_apply(int dockIcons, int hsCols, int hsRows, bool hideLabels,
-                        bool arrangePages, int firstPageIcons, int otherPageIcons,
+// landscapeCols/landscapeRows: the Home Screen grid while the device is held
+// sideways (iPad). 0 = the portrait grid turned around.
+bool sbcustomizer_apply(int dockIcons, int hsCols, int hsRows,
+                        int landscapeCols, int landscapeRows, bool hideLabels,
                         bool autoDockApp, const char *dockAppBundleID);
-bool sbcustomizer_apply_in_session(int dockIcons, int hsCols, int hsRows, bool hideLabels,
-                                   bool arrangePages, int firstPageIcons, int otherPageIcons,
+bool sbcustomizer_apply_in_session(int dockIcons, int hsCols, int hsRows,
+                                   int landscapeCols, int landscapeRows, bool hideLabels,
                                    bool autoDockApp, const char *dockAppBundleID);
 
 // Hide home-screen icon labels per SBIconView (setLabelHidden:+_updateLabel).
@@ -50,5 +52,7 @@ int sbcustomizer_swizzle_labels_shown(void);
 
 // Cheap current-page identity for the Hide Labels loop's change detection.
 uint64_t sbcustomizer_current_page_token(void);
+// The dock's SBIconListView, or 0.
+uint64_t sbcustomizer_dock_list_view(void);
 
 #endif

@@ -45,6 +45,7 @@ static uint64_t gNSBarApplyTick = 0;
 static uint64_t gNSBarOverlayWindow = 0;
 static uint64_t gNSBarOverlayLabel = 0;
 static NSBarPosition gNSBarLastPosition = NSBarPositionTopLeft;
+static bool gNSBarLastTransparent = false;
 
 // Cached selectors
 static uint64_t gNSBarSetTextSel = 0;
@@ -288,7 +289,28 @@ static uint64_t nsbar_overlay_font(void)
                            NULL, 0);
 }
 
-static void nsbar_apply_overlay_style(uint64_t label)
+// The black pill, or only the text. White text needs its shadow to stay
+// readable on a light wallpaper or app.
+static void nsbar_apply_background(uint64_t label, bool transparent)
+{
+    uint64_t UIColor = r_class("UIColor");
+    uint64_t color = r_is_objc_ptr(UIColor) ? r_msg2_main(UIColor, transparent ? "clearColor" : "blackColor", 0, 0, 0, 0) : 0;
+    if (r_is_objc_ptr(color)) r_msg2_main(label, "setBackgroundColor:", color, 0, 0, 0);
+
+    uint64_t layer = r_msg2_main(label, "layer", 0, 0, 0, 0);
+    if (r_is_objc_ptr(layer)) {
+        float opacity = transparent ? 0.85f : 0.0f;
+        double offset[2] = { 0.0, 0.0 };
+        r_msg2_main(layer, "setMasksToBounds:", transparent ? 0 : 1, 0, 0, 0);
+        r_send_double_main(layer, "setBorderWidth:", transparent ? 0.0 : 0.5);
+        r_send_double_main(layer, "setShadowRadius:", 1.5);
+        r_msg2_main_raw(layer, "setShadowOffset:", offset, sizeof(offset), NULL, 0, NULL, 0, NULL, 0);
+        r_msg2_main_raw(layer, "setShadowOpacity:", &opacity, sizeof(opacity), NULL, 0, NULL, 0, NULL, 0);
+    }
+    gNSBarLastTransparent = transparent;
+}
+
+static void nsbar_apply_overlay_style(uint64_t label, bool transparent)
 {
     if (!r_is_objc_ptr(label)) return;
     nsbar_make_label_click_through(label);
@@ -303,16 +325,14 @@ static void nsbar_apply_overlay_style(uint64_t label)
     uint64_t layer = r_msg2_main(label, "layer", 0, 0, 0, 0);
     if (r_is_objc_ptr(layer)) {
         double radius = kNSBarWinH / 2.0;
-        double borderWidth = 0.5;
         r_send_double_main(layer, "setCornerRadius:", radius);
-        r_msg2_main(layer, "setMasksToBounds:", 1, 0, 0, 0);
-        r_send_double_main(layer, "setBorderWidth:", borderWidth);
         uint64_t borderColor = nsbar_pill_border_color();
         if (r_is_objc_ptr(borderColor)) {
             uint64_t cgColor = r_msg2_main(borderColor, "CGColor", 0, 0, 0, 0);
             if (cgColor) r_msg2_main(layer, "setBorderColor:", cgColor, 0, 0, 0);
         }
     }
+    nsbar_apply_background(label, transparent);
 }
 
 static bool nsbar_valid_screen_length(double v)
@@ -477,7 +497,7 @@ static bool nsbar_apply_overlay_layout(uint64_t win, uint64_t label, NSBarPositi
     return ok;
 }
 
-static bool nsbar_install_overlay(NSString *text, NSBarPosition position)
+static bool nsbar_install_overlay(NSString *text, NSBarPosition position, bool transparent)
 {
     double start = nsbar_now_seconds();
     NSBAR_DEBUG_LOG("[NSBAR][DEBUG][install] start position=%d cachedWindow=0x%llx cachedLabel=0x%llx\n",
@@ -508,6 +528,7 @@ static bool nsbar_install_overlay(NSString *text, NSBarPosition position)
         if (ok) {
             double layoutStart = nsbar_now_seconds();
             nsbar_apply_overlay_layout(gNSBarOverlayWindow, gNSBarOverlayLabel, position, text);
+            if (transparent != gNSBarLastTransparent) nsbar_apply_background(gNSBarOverlayLabel, transparent);
             gNSBarLastPosition = position;
             if (nsbar_should_log_tick())
                 printf("[NSBAR] overlay: fast cached text updated\n");
@@ -548,7 +569,7 @@ static bool nsbar_install_overlay(NSString *text, NSBarPosition position)
     }
 
     double assocStart = nsbar_now_seconds();
-    uint64_t assocKey = r_sel("darkswordNSBarOverlayWindow");
+    uint64_t assocKey = r_sel("cyanideNSBarOverlayWindow");
     if (!assocKey) {
         nsbar_release_remote_obj(textObj);
         printf("[NSBAR] overlay: assoc key failed\n");
@@ -573,7 +594,7 @@ static bool nsbar_install_overlay(NSString *text, NSBarPosition position)
             gNSBarLastPosition = position;
             nsbar_set_text_fast(cachedLabel, textObj);
             nsbar_make_window_click_through(cachedWin);
-            nsbar_apply_overlay_style(cachedLabel);
+            nsbar_apply_overlay_style(cachedLabel, transparent);
             nsbar_apply_overlay_layout(cachedWin, cachedLabel, position, text);
             r_msg2_main(cachedWin, "setHidden:", 0, 0, 0, 0);
             nsbar_release_remote_obj(textObj);
@@ -698,16 +719,14 @@ static bool nsbar_install_overlay(NSString *text, NSBarPosition position)
 
     if (r_is_objc_ptr(UIColor)) {
         double labelColorStart = nsbar_now_seconds();
-        uint64_t black = r_msg2_main(UIColor, "blackColor", 0, 0, 0, 0);
         uint64_t white = r_msg2_main(UIColor, "whiteColor", 0, 0, 0, 0);
-        if (r_is_objc_ptr(black)) r_msg2_main(label, "setBackgroundColor:", black, 0, 0, 0);
         if (r_is_objc_ptr(white)) r_msg2_main(label, "setTextColor:", white, 0, 0, 0);
-        NSBAR_DEBUG_LOG("[NSBAR][DEBUG][install] label colors black=0x%llx white=0x%llx elapsed=%llums\n",
-                        black, white, nsbar_elapsed_ms_since(labelColorStart));
+        NSBAR_DEBUG_LOG("[NSBAR][DEBUG][install] label color white=0x%llx elapsed=%llums\n",
+                        white, nsbar_elapsed_ms_since(labelColorStart));
     }
 
     double styleStart = nsbar_now_seconds();
-    nsbar_apply_overlay_style(label);
+    nsbar_apply_overlay_style(label, transparent);
     NSBAR_DEBUG_LOG("[NSBAR][DEBUG][install] style elapsed=%llums\n",
                     nsbar_elapsed_ms_since(styleStart));
     double clickStart = nsbar_now_seconds();
@@ -737,7 +756,7 @@ static bool nsbar_install_overlay(NSString *text, NSBarPosition position)
     return true;
 }
 
-bool nsbar_apply_in_session(NSBarPosition position)
+bool nsbar_apply_in_session(NSBarPosition position, bool transparent)
 {
     uint32_t oldSettleUS = r_settle_us(0);
     double start = nsbar_now_seconds();
@@ -753,7 +772,7 @@ bool nsbar_apply_in_session(NSBarPosition position)
     }
 
     double installStart = nsbar_now_seconds();
-    bool ok = nsbar_install_overlay(text, position);
+    bool ok = nsbar_install_overlay(text, position, transparent);
     NSBAR_DEBUG_LOG("[NSBAR][DEBUG][apply] install ok=%d elapsed=%llums total=%llums\n",
                     ok ? 1 : 0, nsbar_elapsed_ms_since(installStart),
                     nsbar_elapsed_ms_since(start));
@@ -783,7 +802,7 @@ bool nsbar_stop_in_session(void)
         return false;
     }
 
-    uint64_t assocKey = r_sel("darkswordNSBarOverlayWindow");
+    uint64_t assocKey = r_sel("cyanideNSBarOverlayWindow");
     if (!assocKey) {
         NSBAR_DEBUG_LOG("[NSBAR][DEBUG][stop] end ok=0 reason=assoc-key total=%llums\n",
                         nsbar_elapsed_ms_since(start));

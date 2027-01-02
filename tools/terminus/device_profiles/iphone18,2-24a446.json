@@ -46,5 +46,8 @@
     "No on-device krw_init/proof run yet.",
     "The zero carrier is zero_h18_template with the header subtype retargeted from 11 to 10 (zero_h18_s10_template). The H18 prompt/parser geometry is assumed from the shared H16 ANE kext; only the two parser function frames above were compared statically.",
     "Cyanide RemoteCall/JOP/TH_IN_MACH_EXCEPTION handling has not been exercised on this build."
-  ]
+  ],
+  "kernel_uuid": "A5A62616-FA9C-337E-9C97-41BB2D427C63",
+  "kernel_darwin_version": "27.0.0",
+  "kernel_xnu_version": "13432.2.10~2"
 }

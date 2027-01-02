@@ -85,12 +85,110 @@
 	</array>
 	<key>strings</key>
 	<dict>
+		<key>Apply Again</key>
+		<string>다시 적용</string>
+		<key>Re-apply All</key>
+		<string>모두 다시 적용</string>
+		<key>Re-apply Pending</key>
+		<string>다시 적용 대기 중</string>
+		<key>RE-APPLY PENDING</key>
+		<string>다시 적용 대기 중</string>
+		<key>Active; will be applied again</key>
+		<string>활성; 다시 적용됨</string>
+		<key>Active</key>
+		<string>활성</string>
+		<key>Already active, so Confirm leaves them alone. To apply them again too, tap Re-apply All in Packages.</key>
+		<string>이미 활성 상태이므로 확인해도 바뀌지 않습니다. 이 항목도 다시 적용하려면 패키지에서 모두 다시 적용을 탭하세요.</string>
+		<key>Crash logs and app caches</key>
+		<string>충돌 로그 및 앱 캐시</string>
+		<key>Delete crash logs</key>
+		<string>충돌 로그 삭제</string>
+		<key>Inspect processes without kernel access</key>
+		<string>커널 접근 없이 프로세스 확인</string>
 		<key>Invalid request.</key>
 		<string>잘못된 요청입니다.</string>
 		<key>Another Location Services request came first.</key>
 		<string>다른 위치 서비스 요청이 먼저 도착했습니다.</string>
 		<key>A newer Location Services request replaced this one.</key>
 		<string>더 새로운 위치 서비스 요청이 이 요청을 대체했습니다.</string>
+		<key>Crash logs can only be read with kernel access. Tap here to run Terminus.</key>
+		<string>충돌 로그는 커널 접근 권한이 있어야 읽을 수 있습니다. 여기를 탭하여 Terminus를 실행하세요.</string>
+		<key>Connecting to SpringBoard. This can take about a minute. Keep Cyanide open.</key>
+		<string>SpringBoard에 연결하는 중입니다. 1분 정도 걸릴 수 있습니다. Cyanide를 열어 두세요.</string>
+		<key>Reading the current value…</key>
+		<string>현재 값을 읽는 중…</string>
+		<key>Allow Updates Again</key>
+		<string>업데이트 다시 허용</string>
+		<key>Block Updates</key>
+		<string>업데이트 차단</string>
+		<key>Updates are allowed again. Restart the device to finish.</key>
+		<string>업데이트가 다시 허용되었습니다. 완료하려면 기기를 재시동하세요.</string>
+		<key>Updates are blocked after a restart. An update message that is already shown can stay.</key>
+		<string>재시동 후 업데이트가 차단됩니다. 이미 표시된 업데이트 메시지는 남아 있을 수 있습니다.</string>
+		<key>Updates are blocked. This works from the next restart on.</key>
+		<string>업데이트가 차단되었습니다. 다음 재시동부터 적용됩니다.</string>
+		<key>Updates are not blocked.</key>
+		<string>업데이트가 차단되지 않았습니다.</string>
+		<key>This isn't supported on the iPhone 11 family and iPhone SE (2nd generation) on iOS 27 yet. Nothing was changed.</key>
+		<string>iOS 27의 iPhone 11 시리즈와 iPhone SE(2세대)에서는 아직 지원되지 않습니다. 변경된 내용이 없습니다.</string>
+		<key>The file could not be read.</key>
+		<string>파일을 읽을 수 없습니다.</string>
+		<key>Parallax</key>
+		<string>시차 효과</string>
+		<key>AirDrop for Everyone</key>
+		<string>모든 사람에게 AirDrop 허용</string>
+		<key>Liquid Glass</key>
+		<string>Liquid Glass</string>
+		<key>Turn Off Parallax</key>
+		<string>시차 효과 끄기</string>
+		<key>Restore Parallax</key>
+		<string>시차 효과 복원</string>
+		<key>Remove the 10-Minute Limit</key>
+		<string>10분 제한 제거</string>
+		<key>Restore the 10-Minute Limit</key>
+		<string>10분 제한 복원</string>
+		<key>Remove Dock Highlight</key>
+		<string>Dock 하이라이트 제거</string>
+		<key>Remove Folder Highlights</key>
+		<string>폴더 하이라이트 제거</string>
+		<key>Remove Widget Highlights</key>
+		<string>위젯 하이라이트 제거</string>
+		<key>Remove Glass Shadows</key>
+		<string>유리 그림자 제거</string>
+		<key>Dock Without Glass</key>
+		<string>유리 없는 Dock</string>
+		<key>Lock Screen Without Glass</key>
+		<string>유리 없는 잠금 화면</string>
+		<key>Apply Glass Settings</key>
+		<string>유리 설정 적용</string>
+		<key>Restore All Glass</key>
+		<string>모든 유리 복원</string>
+		<key>Parallax is turned off. Respring now to apply?</key>
+		<string>시차 효과를 껐습니다. 지금 리스프링하여 적용할까요?</string>
+		<key>Parallax is back to normal. Respring now to apply?</key>
+		<string>시차 효과를 되돌렸습니다. 지금 리스프링하여 적용할까요?</string>
+		<key>Parallax is turned off.</key>
+		<string>시차 효과가 꺼져 있습니다.</string>
+		<key>Parallax is on.</key>
+		<string>시차 효과가 켜져 있습니다.</string>
+		<key>The 10-minute limit is removed. Now choose Everyone in the AirDrop settings.</key>
+		<string>10분 제한을 제거했습니다. 이제 AirDrop 설정에서 ‘모든 사람’을 선택하세요.</string>
+		<key>The 10-minute limit is back. Check who can send to you in the AirDrop settings.</key>
+		<string>10분 제한을 되돌렸습니다. AirDrop 설정에서 누가 보낼 수 있는지 확인하세요.</string>
+		<key>The 10-minute limit is removed.</key>
+		<string>10분 제한이 제거되어 있습니다.</string>
+		<key>The 10-minute limit is active.</key>
+		<string>10분 제한이 활성화되어 있습니다.</string>
+		<key>The glass settings are saved. Respring now to apply?</key>
+		<string>유리 설정을 저장했습니다. 지금 리스프링하여 적용할까요?</string>
+		<key>The glass is back to normal. Respring now to apply?</key>
+		<string>유리를 되돌렸습니다. 지금 리스프링하여 적용할까요?</string>
+		<key>The switches now show the saved settings.</key>
+		<string>이제 스위치에 저장된 설정이 표시됩니다.</string>
+		<key>Root Access needs kernel access. Pull down to start a run.</key>
+		<string>루트 접근에는 커널 접근이 필요합니다. 아래로 당겨 시작하세요.</string>
+		<key>System Cleanup</key>
+		<string>시스템 정리</string>
 		<key>The Location Services request was superseded before it finished.</key>
 		<string>위치 서비스 요청이 완료되기 전에 대체되었습니다.</string>
 		<key>The Location Services retry was superseded before it finished.</key>
@@ -109,14 +207,6 @@
 		<string>앱 3개 제한</string>
 		<key>@_kolbicz</key>
 		<string>@_kolbicz</string>
-		<key>A18 bounded search</key>
-		<string>A18 제한 범위 검색</string>
-		<key>A18 exploit path</key>
-		<string>A18 익스플로잇 방식</string>
-		<key>A18 interleaved search</key>
-		<string>A18 인터리브 검색</string>
-		<key>A18 memory shaping</key>
-		<string>A18 메모리 배치 조정</string>
 		<key>About</key>
 		<string>정보</string>
 		<key>Access</key>
@@ -173,8 +263,10 @@
 		<string>변경 사항을 적용할까요?</string>
 		<key>Apply Installer changes right away</key>
 		<string>설치 프로그램 변경 사항 즉시 적용</string>
-		<key>Apply Lock Screen Duration</key>
+		<key>Apply Lock Screen Timeout</key>
 		<string>잠금 화면 표시 시간 적용</string>
+		<key>Apply only this tweak now? The rest of the queue stays as it is.</key>
+		<string>이 트윅만 지금 적용할까요? 대기열의 나머지는 그대로 유지됩니다.</string>
 		<key>Apply Now</key>
 		<string>지금 적용</string>
 		<key>Apply Pairing Override</key>
@@ -183,10 +275,6 @@
 		<string>지금 스타일 적용</string>
 		<key>Apps in use are left alone.</key>
 		<string>사용 중인 앱은 건너뜁니다.</string>
-		<key>Arrange icons by page</key>
-		<string>페이지별로 아이콘 정렬</string>
-		<key>Arrange pages</key>
-		<string>페이지 정렬</string>
 		<key>Auto Refresh</key>
 		<string>자동 새로 고침</string>
 		<key>Auto-add Dock app</key>
@@ -237,6 +325,86 @@
 		<string>섭씨</string>
 		<key>Center X offset</key>
 		<string>중앙 X 오프셋</string>
+		<key>Live tweaks running</key>
+		<string>실행 중인 라이브 트윅</string>
+		<key>They stop when you close Cyanide.</key>
+		<string>Cyanide를 종료하면 중지됩니다.</string>
+		<key>Turn Off</key>
+		<string>끄기</string>
+		<key>Disconnecting from SpringBoard</key>
+		<string>SpringBoard 연결 해제 중</string>
+		<key>Stay in Cyanide until it's done.</key>
+		<string>완료될 때까지 Cyanide를 벗어나지 마세요.</string>
+		<key>At the highest value icons are circles. Lower values keep more of their usual shape; icons can't be squarer than usual. Run Cyanide after changing it.</key>
+		<string>최댓값에서는 아이콘이 원이 됩니다. 값이 낮을수록 원래 모양에 가까워지며, 원래보다 더 각지게 만들 수는 없습니다. 변경한 후 Cyanide를 실행하세요.</string>
+		<key>Roundness</key>
+		<string>둥근 정도</string>
+		<key>Activate Anyway</key>
+		<string>그래도 활성화</string>
+		<key>No longer part of Cyanide.</key>
+		<string>더 이상 Cyanide에 포함되지 않습니다.</string>
+		<key>Close jinsb if it is open, then respring (or reboot) and reopen Cyanide. jinsb leaves SpringBoard exception handlers behind.</key>
+		<string>jinsb가 열려 있으면 닫고 respring(또는 재시동)한 다음 Cyanide를 다시 여세요. jinsb는 SpringBoard에 예외 핸들러를 남깁니다.</string>
+		<key>Respring (or reboot), then reopen Cyanide. Another tweak tool left SpringBoard exception handlers behind.</key>
+		<string>respring(또는 재시동)한 다음 Cyanide를 다시 여세요. 다른 트윅 도구가 SpringBoard에 예외 핸들러를 남겼습니다.</string>
+		<key>Icon Layout Backup</key>
+		<string>아이콘 배치 백업</string>
+		<key>Bring your icons back after a respring or restart</key>
+		<string>respring이나 재시동 후 아이콘을 제자리로</string>
+		<key>Saves where your icons are: home screen pages, folders, widgets and the Dock. After one Cyanide run it saves again each time you open an app or lock the device, even with Cyanide closed.
+
+If your icons have moved after a respring or restart, run Cyanide before you apply anything else. It asks whether to restore the saved layout or keep the current one. The layout from before a restore is kept too, so you can go back to it.
+
+Saving stops with a respring or restart and starts again with the next Cyanide run.</key>
+		<string>홈 화면 페이지, 폴더, 위젯, Dock의 아이콘 위치를 저장합니다. Cyanide를 한 번 실행하면 Cyanide를 닫아도 앱을 열거나 기기를 잠글 때마다 다시 저장합니다.
+
+respring이나 재시동 후 아이콘이 옮겨졌다면 다른 것을 적용하기 전에 Cyanide를 실행하세요. 저장된 배치를 복원할지 현재 배치를 유지할지 묻습니다. 복원하기 전의 배치도 보관되므로 되돌릴 수 있습니다.
+
+저장은 respring이나 재시동으로 중단되고 다음에 Cyanide를 실행하면 다시 시작됩니다.</string>
+		<key>Restore Icon Layout?</key>
+		<string>아이콘 배치를 복원할까요?</string>
+		<key>Replace Saved Icon Layout?</key>
+		<string>저장된 아이콘 배치를 대체할까요?</string>
+		<key>Cyanide has a saved icon layout. Restore it if your icons have moved, or keep the current one, which then replaces it.</key>
+		<string>Cyanide에 저장된 아이콘 배치가 있습니다. 아이콘이 옮겨졌다면 복원하세요. 현재 배치를 유지하면 저장된 배치가 대체됩니다.</string>
+		<key>Other tweaks are already active, so the saved icon layout can't be restored now. To restore it, respring first and then run Cyanide again.</key>
+		<string>다른 트윅이 이미 활성화되어 있어 지금은 저장된 배치를 복원할 수 없습니다. 복원하려면 먼저 respring한 다음 Cyanide를 다시 실행하세요.</string>
+		<key>Restore Saved Layout</key>
+		<string>저장된 배치 복원</string>
+		<key>Keep Current Layout</key>
+		<string>현재 배치 유지</string>
+		<key>Undo Last Restore</key>
+		<string>마지막 복원 취소</string>
+		<key>Save Current Layout</key>
+		<string>현재 배치 저장</string>
+		<key>More recent apps make the Dock's icons smaller when it is full. New places fill as you open apps.</key>
+		<string>최근 앱이 많아지면 Dock이 가득 찼을 때 아이콘이 작아집니다. 새 자리는 앱을 열면 채워집니다.</string>
+		<key>Home Screen</key>
+		<string>홈 화면</string>
+		<key>Open folders</key>
+		<string>열린 폴더</string>
+		<key>App Library</key>
+		<string>앱 보관함</string>
+		<key>Distance from bottom</key>
+		<string>하단과의 거리</string>
+		<key>Choose where icons are round. The small icons on closed folders and in App Library groups keep their usual shape.</key>
+		<string>아이콘을 둥글게 할 위치를 선택하세요. 닫힌 폴더와 앱 보관함 그룹의 작은 아이콘은 원래 모양을 유지합니다.</string>
+		<key>A larger distance moves the Dock up, away from the bottom edge and its round corners.</key>
+		<string>거리를 늘리면 Dock이 위로 올라가 화면 하단과 둥근 모서리에서 멀어집니다.</string>
+		<key>Recent apps</key>
+		<string>최근 앱</string>
+		<key>Show recent apps</key>
+		<string>최근 앱 표시</string>
+		<key>App Library button</key>
+		<string>앱 보관함 버튼</string>
+		<key>Always show the empty slider</key>
+		<string>빈 슬라이더 항상 표시</string>
+		<key>Empty slider</key>
+		<string>빈 슬라이더</string>
+		<key>Shows where you can swipe to move quickly through your pages, like the empty slider you see while editing the Home Screen. With the Search button turned on in iOS Settings, it is there anyway.</key>
+		<string>페이지를 빠르게 넘기려면 어디를 쓸어 넘기면 되는지 보여줍니다. 홈 화면을 편집할 때 보이는 빈 슬라이더와 같습니다. iOS 설정에서 검색 버튼이 켜져 있으면 원래 표시됩니다.</string>
+		<key>Background opacity</key>
+		<string>배경 불투명도</string>
 		<key>Change Type</key>
 		<string>유형 변경</string>
 		<key>Changes are locked.</key>
@@ -353,8 +521,8 @@
 		<string>비활성화됨</string>
 		<key>Discard</key>
 		<string>폐기</string>
-		<key>Discard all pending activation / deactivation changes.</key>
-		<string>대기 중인 모든 활성화 및 비활성화 변경을 폐기합니다.</string>
+		<key>Active tweaks stay on. Tweaks waiting for activation are switched off, and planned deactivations are dropped.</key>
+		<string>활성 트윅은 켜진 상태로 유지됩니다. 활성화 대기 중인 트윅은 꺼지고 예정된 비활성화는 취소됩니다.</string>
 		<key>Discard Changes</key>
 		<string>변경 사항 폐기</string>
 		<key>Discard Changes?</key>
@@ -425,8 +593,6 @@
 		<string>이 폴더 필터링</string>
 		<key>Finding Apps</key>
 		<string>앱 찾는 중…</string>
-		<key>First page icons</key>
-		<string>첫 페이지 아이콘</string>
 		<key>Folder Size</key>
 		<string>폴더 크기</string>
 		<key>Folders to Clean</key>
@@ -489,6 +655,14 @@
 		<string>홈 화면 레이아웃 추가 옵션</string>
 		<key>Home rows</key>
 		<string>홈 화면 행 수</string>
+		<key>Separate landscape grid</key>
+		<string>가로 모드 별도 격자</string>
+		<key>Landscape columns</key>
+		<string>가로 모드 열 수</string>
+		<key>Landscape rows</key>
+		<string>가로 모드 행 수</string>
+		<key>Off: landscape uses the portrait grid turned around.</key>
+		<string>끔: 가로 모드에서 세로 모드 격자를 회전하여 사용합니다.</string>
 		<key>Home scale %</key>
 		<string>홈 화면 배율(%)</string>
 		<key>How to write Cyanide tweaks</key>
@@ -511,6 +685,10 @@
 		<string>테마 아카이브 가져오기(ZIP/DEB)…</string>
 		<key>Import Theme Folder…</key>
 		<string>테마 폴더 가져오기…</string>
+		<key>One-Time Changes</key>
+		<string>일회성 변경</string>
+		<key>These save a change once, straight from their own page. They don't go through the queue or Apply Tweaks.</key>
+		<string>각 페이지에서 변경 사항을 한 번만 저장합니다. 대기열이나 트윅 적용을 거치지 않습니다.</string>
 		<key>In Development</key>
 		<string>개발 중</string>
 		<key>Include Dock</key>
@@ -551,6 +729,8 @@
 		<string>키가 이미 있음</string>
 		<key>Language</key>
 		<string>언어</string>
+		<key>Licenses</key>
+		<string>라이선스</string>
 		<key>Language changed</key>
 		<string>언어가 변경됨</string>
 		<key>Lara</key>
@@ -585,7 +765,7 @@
 		<string>위치 서비스 켜짐</string>
 		<key>Location Simulator</key>
 		<string>위치 시뮬레이터</string>
-		<key>Lock Screen Duration</key>
+		<key>Lock Screen Timeout</key>
 		<string>잠금 화면 표시 시간</string>
 		<key>Log</key>
 		<string>로그</string>
@@ -625,6 +805,8 @@
 		<string>이 앱에 해당하는 컨테이너를 찾을 수 없습니다.</string>
 		<key>Not a regular file.</key>
 		<string>일반 파일이 아닙니다.</string>
+		<key>Not yet available</key>
+		<string>아직 사용할 수 없음</string>
 		<key>Not Now</key>
 		<string>나중에</string>
 		<key>Not Saved</key>
@@ -651,14 +833,10 @@
 		<string>원본</string>
 		<key>OTA Updates</key>
 		<string>OTA 업데이트</string>
-		<key>Other page icons</key>
-		<string>다른 페이지 아이콘</string>
 		<key>Overwrite</key>
 		<string>덮어쓰기</string>
 		<key>Packages</key>
 		<string>패키지</string>
-		<key>Page icon counts</key>
-		<string>페이지별 아이콘 수</string>
 		<key>Passcode Style</key>
 		<string>암호 스타일</string>
 		<key>Performance HUD</key>
@@ -769,6 +947,12 @@
 		<string>되돌리기</string>
 		<key>Review Folders</key>
 		<string>폴더 검토</string>
+		<key>Close Cyanide?</key>
+		<string>Cyanide를 닫을까요?</string>
+		<key>Close Cyanide</key>
+		<string>Cyanide 닫기</string>
+		<key>To apply more tweaks, close Cyanide and open it again. No restart is needed. Tweaks you turned on in this run stay queued; add anything else to the queue again.</key>
+		<string>트윅을 더 적용하려면 Cyanide를 닫았다가 다시 여세요. 재시동은 필요 없습니다. 이번 실행에서 켠 트윅은 대기열에 남으며, 나머지는 다시 추가하세요.</string>
 		<key>Run Again</key>
 		<string>다시 실행</string>
 		<key>Run Exploit</key>
@@ -911,8 +1095,6 @@
 		<string>감독 모드</string>
 		<key>Switch to Fastest</key>
 		<string>‘가장 빠름’으로 전환</string>
-		<key>Switch to pe_v3</key>
-		<string>pe_v3로 전환</string>
 		<key>Switcher style</key>
 		<string>앱 전환기 스타일</string>
 		<key>System</key>
@@ -947,8 +1129,6 @@
 		<string>상단 Y 오프셋</string>
 		<key>Traffic History</key>
 		<string>네트워크 트래픽 기록</string>
-		<key>Try the pe_v3 exploit path?</key>
-		<string>pe_v3 익스플로잇 방식을 사용해 볼까요?</string>
 		<key>Turn system services off and on</key>
 		<string>시스템 서비스 켜기/끄기</string>
 		<key>Turning Off Location Services</key>
@@ -983,6 +1163,8 @@
 		<string>상하 반전</string>
 		<key>Use Original</key>
 		<string>원본 사용</string>
+		<key>Use the tweak packages for now</key>
+		<string>지금은 트윅 패키지를 사용하세요</string>
 		<key>Use watchOS Range 99/23/10/6</key>
 		<string>watchOS 범위 99/23/10/6 사용</string>
 		<key>Verbose logging</key>

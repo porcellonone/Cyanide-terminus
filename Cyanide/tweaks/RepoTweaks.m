@@ -8,7 +8,7 @@
 #import "remote_objc.h"
 #import "../TaskRop/RemoteCall.h"
 #import "../LogTextView.h"
-#import "../utils/file.h"
+#import "../ios27_availability.h"
 #import "../SettingsViewController.h"
 #import <CommonCrypto/CommonDigest.h>
 #import <math.h>
@@ -35,8 +35,6 @@ void repotweaks_note_source_removed_by_user(NSString *repoURL) {
     if (![repoURL isEqualToString:kRepoTweaksDefaultRepoURL]) return;
     [[NSUserDefaults standardUserDefaults] setObject:repoURL forKey:kRepoTweaksDefaultRepoRemovedURLKey];
 }
-static NSString * const kRepoTweaksHideHomeBarMaterialKitAssets =
-    @"/System/Library/PrivateFrameworks/MaterialKit.framework/Assets.car";
 
 static NSMutableDictionary<NSString *, JSContext *> *g_repo_contexts = nil;
 static NSMutableDictionary<NSString *, NSMutableDictionary<NSNumber *, id> *> *g_repo_timers_registry = nil;
@@ -706,6 +704,7 @@ void repotweaks_seed_default_repos(void) {
             if (!success) {
                 log_user("[RepoTweaks] Default source refresh failed: %s\n", (message ?: @"Download failed.").UTF8String);
             }
+            [NSNotificationCenter.defaultCenter postNotificationName:RepoTweaksDidRefreshNotification object:nil];
         });
     }
 }
@@ -744,6 +743,7 @@ bool repotweaks_run_isolated_js(NSString *tweakID, NSString *tweakName, NSString
     }
 
     __block bool ok = true;
+    __block BOOL unsupportedPageZeroAttempted = NO;
     NSString *safeID = [tweakID copy];
     NSString *safeName = ([tweakName isKindOfClass:NSString.class] && tweakName.length > 0) ? [tweakName copy] : safeID;
     uint64_t runGeneration = repotweaks_current_generation();
@@ -849,33 +849,11 @@ bool repotweaks_run_isolated_js(NSString *tweakID, NSString *tweakName, NSString
                 log_user("[RepoTweaks][%s] dz_zero_system_file_page missing path.\n", safeName.UTF8String);
                 return @(NO);
             }
-            // Only the Hide Home Bar asset: this zeroes a page of a system
-            // file in the page cache, so a script must not aim it elsewhere.
-            if (![path isEqualToString:kRepoTweaksHideHomeBarMaterialKitAssets]) {
-                log_user("[RepoTweaks][%s] dz_zero_system_file_page refused for %s (not allowlisted).\n",
-                         safeName.UTF8String, path.UTF8String);
-                return @(NO);
-            }
-            uint64_t offset = offsetValue ? repo_js_to_uint64(offsetValue) : 0;
-            // And only the page Hide Home Bar zeroes (hide_home_bar_apply uses
-            // offset 0). The path check alone let a script zero any other page
-            // of this system file through the same kernel-backed call.
-            if (offset != 0) {
-                log_user("[RepoTweaks][%s] dz_zero_system_file_page refused: only offset 0 is allowed.\n",
-                         safeName.UTF8String);
-                return @(NO);
-            }
-            log_user("[RepoTweaks][%s] Stable page-zero request: %s offset=%llu\n",
-                     safeName.UTF8String,
-                     path.UTF8String,
-                     (unsigned long long)offset);
-            int rc = zero_system_file_page(path.UTF8String, (off_t)offset);
-            if (rc == 0 &&
-                offset == 0 &&
-                [path isEqualToString:kRepoTweaksHideHomeBarMaterialKitAssets]) {
-                settings_note_hide_home_bar_respring_pending();
-            }
-            return @(rc == 0);
+            // iOS 27 only tints the home bar with the one file scripts could
+            // blank here, and the page writer for older versions is gone.
+            unsupportedPageZeroAttempted = YES;
+            log_user("[RepoTweaks] dz_zero_system_file_page isn't available on iOS 27: use Hide Home Bar in Settings.\n");
+            return @(NO);
         };
 
         context[@"r_pref_num"] = ^NSNumber*(NSString *key) {
@@ -956,7 +934,12 @@ bool repotweaks_run_isolated_js(NSString *tweakID, NSString *tweakName, NSString
 
         log_user("[RepoTweaks] Spawning sandbox for: %s\n", safeName.UTF8String);
         [context evaluateScript:jsCode];
-        if (context.exception) ok = false;
+        if (context.exception || unsupportedPageZeroAttempted) {
+            ok = false;
+            if (unsupportedPageZeroAttempted) {
+                log_user("[RepoTweaks][%s] Script FAILED: system page zero is unavailable on iOS 27. Use Settings -> Hide Home Bar instead.\n", safeName.UTF8String);
+            }
+        }
     }, 15 * NSEC_PER_SEC);
 
     if (!completed) {
@@ -1183,12 +1166,33 @@ void repotweaks_forget_tweak(NSString *repoURL, NSString *tweakID) {
     [d removeObjectForKey:[@"RepoTweakInstalledVersion_" stringByAppendingString:storageKey]];
 }
 
+// Sources whose last refresh failed. Main thread only.
+static NSMutableSet<NSString *> *repotweaks_failed_urls(void) {
+    static NSMutableSet<NSString *> *urls;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ urls = [NSMutableSet set]; });
+    return urls;
+}
+
+BOOL repotweaks_last_refresh_failed(NSString *repoURL) {
+    return repoURL && [repotweaks_failed_urls() containsObject:repoURL];
+}
+
 static void repotweaks_fetch_repo(NSString *repoURL, BOOL addIfMissing,
                                   void (^completion)(BOOL success, NSString *message)) {
-    void (^finish)(BOOL, NSString *) = ^(BOOL success, NSString *message) {
-        if (completion) dispatch_async(dispatch_get_main_queue(), ^{ completion(success, message ?: @""); });
-    };
     uint64_t fetchGeneration = repotweaks_is_https_url(repoURL) ? repotweaks_begin_fetch_generation(repoURL) : 0;
+    void (^finish)(BOOL, NSString *) = ^(BOOL success, NSString *message) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            // A newer fetch says how this source is doing, also when this one failed.
+            if (!success && fetchGeneration && !repotweaks_fetch_generation_is_current(repoURL, fetchGeneration)) {
+                if (completion) completion(NO, kRepoTweaksSupersededMessage);
+                return;
+            }
+            if (success) [repotweaks_failed_urls() removeObject:repoURL];
+            else if (repoURL) [repotweaks_failed_urls() addObject:repoURL];
+            if (completion) completion(success, message ?: @"");
+        });
+    };
     // Every source fetch goes through here: nothing connects while Repo
     // sources is off.
     if (!repotweaks_sources_enabled()) {
@@ -1505,6 +1509,29 @@ BOOL repotweaks_download_script_sync(NSString *repoURL,
     return ok;
 }
 
+bool repotweaks_has_active_timers(void) {
+    bool active = false;
+    pthread_mutex_lock(&g_repo_queue_lock);
+    if (!g_repo_shutting_down && g_repo_timers_registry) {
+        for (NSMutableDictionary<NSNumber *, id> *timers in g_repo_timers_registry.allValues) {
+            if (timers.count > 0) {
+                active = true;
+                break;
+            }
+        }
+    }
+    pthread_mutex_unlock(&g_repo_queue_lock);
+    return active;
+}
+
+void repotweaks_request_stop(void) {
+    pthread_mutex_lock(&g_repo_queue_lock);
+    g_repo_shutting_down = 1;
+    NSArray *sources = repotweaks_detach_timer_sources_locked(g_repo_timers_registry);
+    pthread_mutex_unlock(&g_repo_queue_lock);
+    repotweaks_cancel_timer_sources(sources);
+}
+
 bool repotweaks_stop_in_session(void) {
     repotweaks_set_shutting_down(YES);
     uint64_t stopGeneration = repotweaks_current_generation();
@@ -1535,6 +1562,7 @@ NSString * const kRepoSourcesEnabledKey = @"RepoSourcesEnabled";
 NSString * const RepoSourcesEnabledDidChangeNotification = @"RepoSourcesEnabledDidChangeNotification";
 
 bool repotweaks_sources_enabled(void) {
+    if (ios27_live_tweaks_removed()) return false;
     // Unset (fresh install, or before settings_register_defaults ran) is On.
     id value = [[NSUserDefaults standardUserDefaults] objectForKey:kRepoSourcesEnabledKey];
     return value ? [value boolValue] : true;
@@ -1671,6 +1699,12 @@ NSUInteger repotweaks_available_update_count(void) {
     return count;
 }
 
+static NSUInteger g_repotweaks_refreshes_running = 0;
+
+BOOL repotweaks_refreshing_all_sources(void) {
+    return g_repotweaks_refreshes_running > 0;
+}
+
 void repotweaks_refresh_all_sources(void (^completion)(RepoTweaksRefreshStatus status,
                                                        NSArray<NSString *> *messages)) {
     void (^finish)(RepoTweaksRefreshStatus, NSArray<NSString *> *) = ^(RepoTweaksRefreshStatus status,
@@ -1697,6 +1731,7 @@ void repotweaks_refresh_all_sources(void (^completion)(RepoTweaksRefreshStatus s
         return;
     }
 
+    g_repotweaks_refreshes_running++;
     dispatch_group_t group = dispatch_group_create();
     __block NSUInteger successes = 0;
     __block NSUInteger failures = 0;
@@ -1723,9 +1758,12 @@ void repotweaks_refresh_all_sources(void (^completion)(RepoTweaksRefreshStatus s
     }
 
     dispatch_group_notify(group, dispatch_get_main_queue(), ^{
-        RepoTweaksRefreshStatus status = failures == 0
-            ? RepoTweaksRefreshStatusSuccess
-            : (successes > 0 ? RepoTweaksRefreshStatusPartial : RepoTweaksRefreshStatusFailure);
+        g_repotweaks_refreshes_running--;
+        // Neither, when a newer refresh took over every source: then that one
+        // counts, and not this.
+        RepoTweaksRefreshStatus status = successes == 0
+            ? RepoTweaksRefreshStatusFailure
+            : (failures > 0 ? RepoTweaksRefreshStatusPartial : RepoTweaksRefreshStatusSuccess);
         if (failures > 0 && messages.count == 0) {
             [messages addObject:@"All configured sources failed to refresh."];
         }

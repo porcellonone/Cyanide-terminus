@@ -5,7 +5,7 @@
 //  "Location Services" action for Shortcuts, Siri and the Action button,
 //  iOS 17+ (custom Control Center controls need iOS 18; this is the iOS 17
 //  way to reach the same switch). Opens Cyanide and runs the same request as
-//  the Control Center toggle (CyanideLocationRequest, shared with the
+//  SetLocationServicesIntent (CyanideLocationRequest, shared with the
 //  CyanideControls extension). Lives only in the app target: the App
 //  Shortcut below must be provided by the app, not the extension.
 //

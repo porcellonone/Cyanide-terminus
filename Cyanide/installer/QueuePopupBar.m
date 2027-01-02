@@ -8,6 +8,7 @@
 #import "../SettingsViewController.h"
 
 @interface QueuePopupBar ()
+@property (nonatomic) BOOL inTabAccessory;
 @property (nonatomic, strong) UIVisualEffectView *blurView;
 @property (nonatomic, strong) UIImageView *iconView;
 @property (nonatomic, strong) UILabel *titleLabel;
@@ -17,9 +18,19 @@
 
 @implementation QueuePopupBar
 
+- (instancetype)initForTabAccessory
+{
+    if ((self = [super initWithFrame:CGRectZero])) {
+        _inTabAccessory = YES;
+        [self buildSubviews];
+    }
+    return self;
+}
+
 - (instancetype)initWithFrame:(CGRect)frame
 {
     if ((self = [super initWithFrame:frame])) {
+        [self buildBackground];
         [self buildSubviews];
         self.alpha = 0.0;
         self.hidden = YES;
@@ -27,7 +38,7 @@
     return self;
 }
 
-- (void)buildSubviews
+- (void)buildBackground
 {
     self.backgroundColor = UIColor.clearColor;
     self.layer.cornerRadius = 16.0;
@@ -49,7 +60,16 @@
     blurView.clipsToBounds = YES;
     [self addSubview:blurView];
     self.blurView = blurView;
+    [NSLayoutConstraint activateConstraints:@[
+        [blurView.topAnchor      constraintEqualToAnchor:self.topAnchor],
+        [blurView.bottomAnchor   constraintEqualToAnchor:self.bottomAnchor],
+        [blurView.leadingAnchor  constraintEqualToAnchor:self.leadingAnchor],
+        [blurView.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
+    ]];
+}
 
+- (void)buildSubviews
+{
     UIImageView *iconView = [[UIImageView alloc] init];
     iconView.translatesAutoresizingMaskIntoConstraints = NO;
     iconView.image = [UIImage systemImageNamed:@"shippingbox.fill"
@@ -82,24 +102,25 @@
     [self addSubview:chev];
     self.chevronView = chev;
 
+    // The accessory is a capsule: keep clear of its round ends.
+    CGFloat side = self.inTabAccessory ? 20.0 : 16.0;
+    UILayoutGuide *text = [[UILayoutGuide alloc] init];
+    [self addLayoutGuide:text];
     [NSLayoutConstraint activateConstraints:@[
-        [blurView.topAnchor      constraintEqualToAnchor:self.topAnchor],
-        [blurView.bottomAnchor   constraintEqualToAnchor:self.bottomAnchor],
-        [blurView.leadingAnchor  constraintEqualToAnchor:self.leadingAnchor],
-        [blurView.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
-
-        [iconView.leadingAnchor  constraintEqualToAnchor:self.leadingAnchor constant:16.0],
+        [iconView.leadingAnchor  constraintEqualToAnchor:self.leadingAnchor constant:side],
         [iconView.centerYAnchor  constraintEqualToAnchor:self.centerYAnchor],
         [iconView.widthAnchor    constraintEqualToConstant:24.0],
         [iconView.heightAnchor   constraintEqualToConstant:24.0],
 
         [title.leadingAnchor     constraintEqualToAnchor:iconView.trailingAnchor constant:12.0],
-        [title.topAnchor         constraintEqualToAnchor:self.topAnchor constant:9.0],
+        [title.topAnchor         constraintEqualToAnchor:text.topAnchor],
 
         [subtitle.leadingAnchor  constraintEqualToAnchor:title.leadingAnchor],
         [subtitle.topAnchor      constraintEqualToAnchor:title.bottomAnchor constant:1.0],
+        [subtitle.bottomAnchor   constraintEqualToAnchor:text.bottomAnchor],
+        [text.centerYAnchor      constraintEqualToAnchor:self.centerYAnchor],
 
-        [chev.trailingAnchor     constraintEqualToAnchor:self.trailingAnchor constant:-16.0],
+        [chev.trailingAnchor     constraintEqualToAnchor:self.trailingAnchor constant:-side],
         [chev.centerYAnchor      constraintEqualToAnchor:self.centerYAnchor],
         [chev.widthAnchor        constraintEqualToConstant:14.0],
         [chev.heightAnchor       constraintEqualToConstant:18.0],
@@ -158,23 +179,42 @@
     }
 }
 
+- (void)setReplaced:(BOOL)replaced
+{
+    if (_replaced == replaced) return;
+    _replaced = replaced;
+    [self refreshFromQueueAnimated:NO];
+}
+
+- (void)setRunning:(BOOL)running
+{
+    if (_running == running) return;
+    _running = running;
+    [self refreshFromQueueAnimated:YES];
+}
+
 - (void)refreshFromQueueAnimated:(BOOL)animated
 {
-    if (self.suppressed) {
+    if (self.suppressed || self.replaced) {
         [self setVisible:NO animated:animated];
+        return;
+    }
+    if (self.running) {
+        self.titleLabel.text = @"Applying Changes…";
+        self.subtitleLabel.text = @"Tap to see the progress";
+        [self setVisible:YES animated:animated];
         return;
     }
 
     PackageQueue *q = [PackageQueue sharedQueue];
-    NSInteger count = q.pendingCount;
+    NSInteger installs = (NSInteger)q.queuedInstalls.count;
+    NSInteger uninstalls = (NSInteger)q.queuedUninstalls.count;
+    NSInteger count = installs + uninstalls;
 
     if (count == 0) {
         [self setVisible:NO animated:animated];
         return;
     }
-
-    NSInteger installs   = (NSInteger)q.queuedInstalls.count;
-    NSInteger uninstalls = (NSInteger)q.queuedUninstalls.count;
 
     self.titleLabel.text = (count == 1) ? @"1 pending change" : [NSString stringWithFormat:@"%ld pending changes", (long)count];
 
@@ -188,6 +228,7 @@
 
 - (void)setVisible:(BOOL)visible animated:(BOOL)animated
 {
+    if (self.inTabAccessory) return;
     if (!visible && self.hidden) return;
     if (visible && !self.hidden && self.alpha == 1.0) return;
 

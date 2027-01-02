@@ -2,12 +2,12 @@
 """Synthetic geometry checks for the iOS 26 layout transform.
 
 This models UIView's centered scale plus the transform translation emitted by
- darksword_layout.m. It does not require SpringBoard or private UIKit classes.
+ home_layout.m. It does not require SpringBoard or private UIKit classes.
 """
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = (ROOT / "Cyanide/tweaks/darksword_layout.m").read_text()
+SOURCE = (ROOT / "Cyanide/tweaks/home_layout.m").read_text()
 
 
 def transform(width, height, left, right, top, bottom, icon_scale):

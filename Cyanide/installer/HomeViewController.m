@@ -4,24 +4,53 @@
 //
 
 #import "HomeViewController.h"
+#import "CYIconBadge.h"
+#import "LiveTweaksCard.h"
 #import "../Localization/CyanideLanguage.h"
 #import "SourcesViewController.h"
+#import "WhatsNewViewController.h"
+#import "../SceneDelegate.h"
 #import "../SettingsViewController.h"
+#import "../ios27_availability.h"
+#import "../kexploit/terminus_backend.h"
+#import "../utils/file_access.h"
 #import "../tweaks/RepoTweaks.h"
 #import "../tweaks/remote_objc.h"
 #import "../LogTextView.h"
+#import <sys/sysctl.h>
 
-static NSString * const kGitHubIssuesURL = @"https://github.com/kolbicz/cyanide/issues";
-static NSString * const kGitHubRepoURL   = @"https://github.com/kolbicz/cyanide";
+static NSString *home_sysctl_string(const char *name)
+{
+    char value[128] = {0};
+    size_t size = sizeof(value) - 1;
+    if (sysctlbyname(name, value, &size, NULL, 0) != 0 || !value[0]) return nil;
+    return [NSString stringWithUTF8String:value];
+}
 
-static const CGFloat kMargin = 20.0;
+static NSString * const kGitHubIssuesURL = @"https://github.com/kolbicz/Cyanide-terminus/issues";
+static NSString * const kGitHubRepoURL   = @"https://github.com/kolbicz/Cyanide-terminus";
+
+NSString * const kHomeShowsGetStarted = @"HomeShowsGetStarted";
+
+// NO: the Tools card also points to Packages. Each tool's own button follows
+// ios27_unavailable_tool.
+static const BOOL kHomeToolsAvailable = NO;
+
+// Its own layer is the gradient, so it always fills the card.
+@interface HomeHeroView : UIView
+@end
+@implementation HomeHeroView
++ (Class)layerClass { return CAGradientLayer.class; }
+@end
 
 @interface HomeViewController ()
 @property (nonatomic, strong) UIScrollView *scrollView;
 @property (nonatomic, strong) UIStackView *stack;
-@property (nonatomic, weak) UIView *heroView;
-@property (nonatomic, weak) CAGradientLayer *heroGrad;
-@property (nonatomic, weak) UIView *kernelAccessRow;
+@property (nonatomic, weak) UIStackView *quickRow;
+@property (nonatomic) BOOL showsGetStarted;
+@property (nonatomic, strong) LiveTweaksCard *liveTweaks;
+@property (nonatomic, weak) UIView *getStartedCard;
+@property (nonatomic) CGFloat quickTitleWidth;   // widest title in quickRow
 @end
 
 @implementation HomeViewController
@@ -31,8 +60,7 @@ static const CGFloat kMargin = 20.0;
     [super viewDidLoad];
     self.title = @"Home";
     self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
-    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeAlways;
-    self.navigationController.navigationBar.prefersLargeTitles = YES;
+    CYUseTabTitle(self);
     self.navigationItem.title = @"Cyanide";
 
     self.scrollView = [[UIScrollView alloc] init];
@@ -53,32 +81,21 @@ static const CGFloat kMargin = 20.0;
         [self.scrollView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
         [self.scrollView.bottomAnchor   constraintEqualToAnchor:self.view.bottomAnchor],
         [self.stack.topAnchor      constraintEqualToAnchor:self.scrollView.contentLayoutGuide.topAnchor constant:4.0],
-        [self.stack.leadingAnchor  constraintEqualToAnchor:self.scrollView.contentLayoutGuide.leadingAnchor constant:kMargin],
-        [self.stack.trailingAnchor constraintEqualToAnchor:self.scrollView.contentLayoutGuide.trailingAnchor constant:-kMargin],
+        // The margins of the lists on the other tabs.
+        [self.stack.leadingAnchor  constraintEqualToAnchor:self.view.layoutMarginsGuide.leadingAnchor],
+        [self.stack.trailingAnchor constraintEqualToAnchor:self.view.layoutMarginsGuide.trailingAnchor],
         [self.stack.bottomAnchor   constraintEqualToAnchor:self.scrollView.contentLayoutGuide.bottomAnchor constant:-32.0],
-        [self.stack.widthAnchor    constraintEqualToAnchor:self.scrollView.frameLayoutGuide.widthAnchor constant:-kMargin * 2],
+        [self.scrollView.contentLayoutGuide.widthAnchor constraintEqualToAnchor:self.scrollView.frameLayoutGuide.widthAnchor],
     ]];
 
+    self.liveTweaks = [[LiveTweaksCard alloc] init];
+    self.liveTweaks.onChange = ^(LiveTweaksCard *card) { card.hidden = !card.hasTweaks; };
     [self buildContent];
 
     [[NSNotificationCenter defaultCenter] addObserver:self
                                              selector:@selector(repoSourcesEnabledDidChange:)
                                                  name:RepoSourcesEnabledDidChangeNotification
                                                object:nil];
-    [[NSNotificationCenter defaultCenter] addObserver:self
-                                             selector:@selector(kernelStateDidChange:)
-                                                 name:kSettingsRemoteCallStateDidChangeNotification
-                                               object:nil];
-}
-
-- (void)updateKernelAccessRow
-{
-    self.kernelAccessRow.hidden = settings_kernel_access_available();
-}
-
-- (void)kernelStateDidChange:(NSNotification *)note
-{
-    dispatch_async(dispatch_get_main_queue(), ^{ [self updateKernelAccessRow]; });
 }
 
 - (void)dealloc { [[NSNotificationCenter defaultCenter] removeObserver:self]; }
@@ -86,11 +103,19 @@ static const CGFloat kMargin = 20.0;
 - (void)buildContent
 {
     for (UIView *v in self.stack.arrangedSubviews) [v removeFromSuperview];
+    self.liveTweaks.hidden = !self.liveTweaks.hasTweaks;
+    [self.stack addArrangedSubview:self.liveTweaks];
     [self.stack addArrangedSubview:[self buildHero]];
     [self.stack addArrangedSubview:[self buildQuickActions]];
+    self.showsGetStarted = [NSUserDefaults.standardUserDefaults boolForKey:kHomeShowsGetStarted];
+    // Only what can be used: without QuickLoader and sources there's no card.
+    BOOL anythingToStart = !ios27_unavailable_key(kSettingsQuickLoaderEnabled) || repotweaks_sources_enabled();
+    if (self.showsGetStarted && anythingToStart) {
+        UIView *card = [self buildGetStarted];
+        [self.stack addArrangedSubview:card];
+        self.getStartedCard = card;
+    }
     [self.stack addArrangedSubview:[self buildTools]];
-    [self.stack addArrangedSubview:[self buildWhatsNew]];
-    [self.stack addArrangedSubview:[self buildGetStarted]];
     [self.stack addArrangedSubview:[self buildCommunity]];
 }
 
@@ -104,20 +129,58 @@ static const CGFloat kMargin = 20.0;
 - (void)viewWillAppear:(BOOL)animated
 {
     [super viewWillAppear:animated];
-    [self updateKernelAccessRow];
-    // Force the pending layout so the hero card already has its final bounds
-    // when this appearance's first frame is composited. The gradient layer is
-    // not resized here: layoutIfNeeded runs viewDidLayoutSubviews:, which owns
-    // that (and every later pass).
+    [self.liveTweaks refresh];
+    // Switched in Settings meanwhile.
+    if (self.showsGetStarted != [NSUserDefaults.standardUserDefaults boolForKey:kHomeShowsGetStarted]) [self buildContent];
+    // Force the pending layout so the cards already have their final bounds
+    // when this appearance's first frame is composited.
     [self.view layoutIfNeeded];
 }
 
 - (void)viewDidAppear:(BOOL)animated
 {
     [super viewDidAppear:animated];
-    // One prompt per appearance: the pe_v3 offer waits until the Fastest
-    // offer (if any) has been answered.
-    if (![self offerFastestApplySpeedIfNeeded]) [self offerPeV3IfNeeded];
+    // Not over what a shortcut opened Cyanide for.
+    if (SceneDelegate.cy_hasRequest) return;
+    if (![self showWhatsNewIfNeeded]) [self makeOffers];
+}
+
+// The first time this version is opened. The offers follow when it is closed.
+- (BOOL)showWhatsNewIfNeeded
+{
+    UIViewController *host = self.tabBarController ?: self;
+    if (host.presentedViewController || settings_run_in_flight()) return NO;
+    WhatsNewViewController *whatsNew = [WhatsNewViewController unseenWhatsNew];
+    if (!whatsNew) return NO;
+    __weak typeof(self) weakSelf = self;
+    whatsNew.onClose = ^{ [weakSelf makeOffers]; };
+    [host presentViewController:whatsNew animated:YES completion:nil];
+    return YES;
+}
+
+- (void)makeOffers
+{
+    if ([self showBetaNoticeIfNeeded]) return;
+    [self offerFastestApplySpeedIfNeeded];
+}
+
+// Once per iOS build: what works on an iOS 27 beta.
+- (BOOL)showBetaNoticeIfNeeded
+{
+    static NSString * const kShownKey = @"IOSBetaNoticeShownFor";
+    NSString *notice = settings_ios_beta_notice();
+    if (!notice || self.presentedViewController) return NO;
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    NSString *version = NSProcessInfo.processInfo.operatingSystemVersionString;
+    if ([[d stringForKey:kShownKey] isEqualToString:version]) return NO;
+    [d setObject:version forKey:kShownKey];
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:
+        (terminus_backend_is_ios_beta_build() ? @"iOS Beta" : @"Unverified Build")
+                                                                message:notice
+                                                         preferredStyle:UIAlertControllerStyleAlert];
+    [ac addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:ac animated:YES completion:nil];
+    return YES;
 }
 
 // One-time migration: "Fastest" is now the default apply speed, but an existing
@@ -142,76 +205,35 @@ static const CGFloat kMargin = 20.0;
     [ac addAction:[UIAlertAction actionWithTitle:@"Not Now"
                                            style:UIAlertActionStyleCancel
                                          handler:^(UIAlertAction *_) {
-        [weakSelf offerPeV3AfterDismissal];
+
     }]];
     [ac addAction:[UIAlertAction actionWithTitle:@"Switch to Fastest"
                                            style:UIAlertActionStyleDefault
                                          handler:^(UIAlertAction *_) {
         [d setInteger:2 forKey:kSettingsRemoteSettleMode];
         r_settle_set_mode(2);
-        [weakSelf offerPeV3AfterDismissal];
+
     }]];
     [self presentViewController:ac animated:YES completion:nil];
     return YES;
-}
-
-// An alert action's handler runs while that alert is still being dismissed;
-// present the next one on the following main-queue turn.
-- (void)offerPeV3AfterDismissal
-{
-    __weak typeof(self) weakSelf = self;
-    dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf offerPeV3IfNeeded]; });
-}
-
-// One-time offer on A18 / A18 Pro / M4 devices: switch the A18 exploit path to
-// pe_v3, which on our test data has caused fewer reboots (aperture panics)
-// than the other paths. Asked once per install, whatever the answer; users
-// already on pe_v3 are never asked. Takes effect on the next fresh chain run
-// (a parked/recovered session skips the exploit entirely).
-- (void)offerPeV3IfNeeded
-{
-    static NSString * const kAskedKey = @"A18PeV3SwitchAsked";
-    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
-    if (!settings_device_is_a18_family()) return;
-    if ([d boolForKey:kAskedKey]) return;
-    if ([d integerForKey:kSettingsA18ExploitPath] == 2) return; // already pe_v3 (stored 2)
-    if (self.presentedViewController) return;   // try again on the next appearance
-
-    [d setBool:YES forKey:kAskedKey];
-
-    UIAlertController *ac = [UIAlertController
-        alertControllerWithTitle:@"Try the pe_v3 exploit path?"
-                         message:@"This version adds pe_v3, a newer exploit method for A18 / M4 devices. It probably causes fewer reboots: it stops early instead of reading memory that is likely to panic the device, and retries cleanly instead.\n\nSwitch to pe_v3? You can change this any time in Settings → Launch Options → A18 exploit path."
-                  preferredStyle:UIAlertControllerStyleAlert];
-    [ac addAction:[UIAlertAction actionWithTitle:@"Keep Current" style:UIAlertActionStyleCancel handler:nil]];
-    [ac addAction:[UIAlertAction actionWithTitle:@"Switch to pe_v3"
-                                           style:UIAlertActionStyleDefault
-                                         handler:^(UIAlertAction *_) {
-        [d setInteger:2 forKey:kSettingsA18ExploitPath];
-        [d synchronize];
-        log_user("[KRW] A18 exploit path set to pe_v3 from the launch prompt. Takes effect on "
-                 "the next fresh chain run.\n");
-    }]];
-    [self presentViewController:ac animated:YES completion:nil];
 }
 
 #pragma mark - Hero
 
 - (UIView *)buildHero
 {
-    UIView *hero = [[UIView alloc] init];
+    UIView *hero = [[HomeHeroView alloc] init];
     hero.layer.cornerRadius = 20.0;
     hero.layer.cornerCurve = kCACornerCurveContinuous;
     hero.clipsToBounds = YES;
 
-    CAGradientLayer *grad = [CAGradientLayer layer];
+    CAGradientLayer *grad = (CAGradientLayer *)hero.layer;
     grad.colors = @[
         (id)[UIColor colorWithRed:0.0 green:0.72 blue:0.84 alpha:1.0].CGColor,
         (id)[UIColor colorWithRed:0.0 green:0.50 blue:0.90 alpha:1.0].CGColor,
     ];
     grad.startPoint = CGPointMake(0.0, 0.0);
     grad.endPoint = CGPointMake(1.0, 1.0);
-    [hero.layer insertSublayer:grad atIndex:0];
 
     UIImageView *icon = [[UIImageView alloc] init];
     icon.translatesAutoresizingMaskIntoConstraints = NO;
@@ -237,6 +259,7 @@ static const CGFloat kMargin = 20.0;
     tagline.font = [UIFont systemFontOfSize:17.0 weight:UIFontWeightBold];
     tagline.textColor = UIColor.whiteColor;
     tagline.textAlignment = NSTextAlignmentCenter;
+    tagline.numberOfLines = 0;   // longer in other languages
     [hero addSubview:tagline];
 
     UILabel *sub = [[UILabel alloc] init];
@@ -245,7 +268,23 @@ static const CGFloat kMargin = 20.0;
     sub.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightMedium];
     sub.textColor = [UIColor colorWithWhite:1.0 alpha:0.65];
     sub.textAlignment = NSTextAlignmentCenter;
+    sub.numberOfLines = 0;
     [hero addSubview:sub];
+
+    UIDevice *device = UIDevice.currentDevice;
+    NSString *model = home_sysctl_string("hw.machine") ?: device.model;
+    NSString *os = device.userInterfaceIdiom == UIUserInterfaceIdiomPad ? @"iPadOS" : @"iOS";
+    NSString *build = home_sysctl_string("kern.osversion");
+    UILabel *deviceInfo = [[UILabel alloc] init];
+    deviceInfo.translatesAutoresizingMaskIntoConstraints = NO;
+    deviceInfo.text = build.length
+        ? [NSString stringWithFormat:@"%@ · %@ %@ (%@)", model, os, device.systemVersion, build]
+        : [NSString stringWithFormat:@"%@ · %@ %@", model, os, device.systemVersion];
+    deviceInfo.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightMedium];
+    deviceInfo.textColor = [UIColor colorWithWhite:1.0 alpha:0.85];
+    deviceInfo.textAlignment = NSTextAlignmentCenter;
+    deviceInfo.numberOfLines = 0;
+    [hero addSubview:deviceInfo];
 
     [NSLayoutConstraint activateConstraints:@[
         [icon.centerXAnchor  constraintEqualToAnchor:hero.centerXAnchor],
@@ -253,24 +292,33 @@ static const CGFloat kMargin = 20.0;
         [icon.widthAnchor    constraintEqualToConstant:48.0],
         [icon.heightAnchor   constraintEqualToConstant:48.0],
 
-        [tagline.centerXAnchor  constraintEqualToAnchor:hero.centerXAnchor],
+        [tagline.leadingAnchor  constraintEqualToAnchor:hero.leadingAnchor constant:16.0],
+        [tagline.trailingAnchor constraintEqualToAnchor:hero.trailingAnchor constant:-16.0],
         [tagline.topAnchor      constraintEqualToAnchor:icon.bottomAnchor constant:10.0],
 
-        [sub.centerXAnchor  constraintEqualToAnchor:hero.centerXAnchor],
+        [sub.leadingAnchor  constraintEqualToAnchor:hero.leadingAnchor constant:16.0],
+        [sub.trailingAnchor constraintEqualToAnchor:hero.trailingAnchor constant:-16.0],
         [sub.topAnchor      constraintEqualToAnchor:tagline.bottomAnchor constant:4.0],
-        [sub.bottomAnchor   constraintEqualToAnchor:hero.bottomAnchor constant:-18.0],
+        [deviceInfo.leadingAnchor constraintEqualToAnchor:hero.leadingAnchor constant:16.0],
+        [deviceInfo.trailingAnchor constraintEqualToAnchor:hero.trailingAnchor constant:-16.0],
+        [deviceInfo.topAnchor constraintEqualToAnchor:sub.bottomAnchor constant:6.0],
+        [deviceInfo.bottomAnchor constraintEqualToAnchor:hero.bottomAnchor constant:-18.0],
     ]];
 
-    self.heroGrad = grad;
-    self.heroView = hero;
     return hero;
 }
 
 - (void)viewDidLayoutSubviews
 {
     [super viewDidLayoutSubviews];
-    if (self.heroGrad && self.heroView) {
-        self.heroGrad.frame = self.heroView.bounds;
+    // Stack the two cards when a title wouldn't fit beside the other one, even
+    // slightly smaller. 98 is the card's icon, chevron and spacing.
+    CGFloat half = (self.view.layoutMarginsGuide.layoutFrame.size.width - self.quickRow.spacing) / 2;
+    UILayoutConstraintAxis axis = half < 98.0 + self.quickTitleWidth * 0.8
+        ? UILayoutConstraintAxisVertical : UILayoutConstraintAxisHorizontal;
+    if (self.quickRow && self.quickRow.axis != axis) {
+        self.quickRow.axis = axis;
+        [self.view layoutIfNeeded];
     }
 }
 
@@ -282,6 +330,8 @@ static const CGFloat kMargin = 20.0;
     row.axis = UILayoutConstraintAxisHorizontal;
     row.spacing = 12.0;
     row.distribution = UIStackViewDistributionFillEqually;
+    self.quickRow = row;
+    self.quickTitleWidth = 0;
 
     [row addArrangedSubview:[self actionCard:@"Packages"
                                        icon:@"shippingbox.fill"
@@ -328,6 +378,10 @@ static const CGFloat kMargin = 20.0;
     lbl.text = title;
     lbl.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightSemibold];
     lbl.textColor = UIColor.labelColor;
+    self.quickTitleWidth = MAX(self.quickTitleWidth, lbl.intrinsicContentSize.width);
+    lbl.adjustsFontSizeToFitWidth = YES;   // one word: smaller reads better than split
+    lbl.minimumScaleFactor = 0.7;
+    [lbl setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
     [card addSubview:lbl];
 
     UIImageView *chev = [[UIImageView alloc] initWithImage:
@@ -335,6 +389,8 @@ static const CGFloat kMargin = 20.0;
                withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:11.0 weight:UIImageSymbolWeightBold]]];
     chev.translatesAutoresizingMaskIntoConstraints = NO;
     chev.tintColor = UIColor.tertiaryLabelColor;
+    [chev setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [chev setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
     [card addSubview:chev];
 
     [NSLayoutConstraint activateConstraints:@[
@@ -347,6 +403,7 @@ static const CGFloat kMargin = 20.0;
         [iv.centerYAnchor constraintEqualToAnchor:iconCircle.centerYAnchor],
         [lbl.leadingAnchor constraintEqualToAnchor:iconCircle.trailingAnchor constant:12.0],
         [lbl.centerYAnchor constraintEqualToAnchor:card.centerYAnchor],
+        [lbl.trailingAnchor constraintLessThanOrEqualToAnchor:chev.leadingAnchor constant:-6.0],
         [chev.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-14.0],
         [chev.centerYAnchor constraintEqualToAnchor:card.centerYAnchor],
     ]];
@@ -370,56 +427,6 @@ static const CGFloat kMargin = 20.0;
     return card;
 }
 
-#pragma mark - What's New
-
-- (UIView *)buildWhatsNew
-{
-    UIView *card = [self card];
-    UIStackView *s = [self vstackInCard:card spacing:14.0];
-
-    // The newest release's first bullets from the bundled changelog (the
-    // release script generates it), so this card follows every release
-    // instead of being edited by hand.
-    NSDictionary *latest = settings_latest_changelog_entry();
-    NSString *version = [latest[@"version"] isKindOfClass:NSString.class] ? latest[@"version"] : nil;
-    NSArray *changes = [latest[@"changes"] isKindOfClass:NSArray.class] ? latest[@"changes"] : nil;
-
-    UILabel *header = [self sectionHeader:version.length
-        ? [NSString stringWithFormat:@"What's New in %@", [version hasPrefix:@"v"] ? [version substringFromIndex:1] : version]
-        : @"What's New"];
-    [s addArrangedSubview:header];
-    [s setCustomSpacing:18.0 afterView:header];
-
-    NSArray<NSString *> *icons = @[ @"sparkles", @"star.fill", @"wand.and.stars" ];
-    NSArray<UIColor *> *colors = @[ UIColor.systemBlueColor, UIColor.systemOrangeColor, UIColor.systemPurpleColor ];
-    NSUInteger shown = 0;
-    for (id change in changes) {
-        if (![change isKindOfClass:NSString.class] || [change length] == 0) continue;
-        [s addArrangedSubview:[self compactRow:change icon:icons[shown] color:colors[shown]]];
-        if (++shown == icons.count) break;
-    }
-
-    // The whole card opens Settings → What's New; this row says so.
-    UIButton *all = [UIButton buttonWithType:UIButtonTypeSystem];
-    UIButtonConfiguration *cfg = [UIButtonConfiguration plainButtonConfiguration];
-    cfg.title = shown ? @"See All Changes" : @"See This Version's Changes";
-    cfg.image = [UIImage systemImageNamed:@"chevron.right"
-                        withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:12.0 weight:UIImageSymbolWeightSemibold]];
-    cfg.imagePlacement = NSDirectionalRectEdgeTrailing;
-    cfg.imagePadding = 4.0;
-    cfg.contentInsets = NSDirectionalEdgeInsetsZero;
-    all.configuration = cfg;
-    all.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeading;
-    [all addTarget:self action:@selector(openWhatsNew) forControlEvents:UIControlEventTouchUpInside];
-    [s addArrangedSubview:all];
-
-    UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(openWhatsNew)];
-    [card addGestureRecognizer:tap];
-    card.accessibilityTraits |= UIAccessibilityTraitButton;
-
-    return card;
-}
-
 #pragma mark - Tools
 
 - (UIView *)buildTools
@@ -428,44 +435,64 @@ static const CGFloat kMargin = 20.0;
     UIStackView *s = [self vstackInCard:card spacing:12.0];
 
     [s addArrangedSubview:[self sectionHeader:@"Tools"]];
-    // Only while there is no live or saved kernel access: then the tools can't
-    // get it by themselves on A18/M4. Runs the exploit alone, with the log.
-    // A local strong reference: the property is weak, so assigning the new
-    // view to it directly released it before it was added (no row at all).
-    UIView *kernelRow = [self bigActionButton:@"Run Exploit"
-                                          sub:@"Kernel access for the tools"
-                                         icon:@"lock.open.fill"
-                                        color:UIColor.systemPurpleColor
-                                          sel:@selector(runExploit)];
-    kernelRow.hidden = settings_kernel_access_available();
-    [s addArrangedSubview:kernelRow];
-    self.kernelAccessRow = kernelRow;
-    [s addArrangedSubview:[self bigActionButton:@"Process Viewer"
-                                          sub:@"See and quit running processes"
-                                         icon:@"list.bullet.rectangle.fill"
-                                        color:UIColor.systemIndigoColor
-                                          sel:@selector(openProcessViewer)]];
-    [s addArrangedSubview:[self bigActionButton:@"File Browser"
-                                          sub:@"Browse files and edit plists"
-                                         icon:@"folder.fill"
-                                        color:UIColor.systemBlueColor
-                                          sel:@selector(openFileBrowser)]];
-    [s addArrangedSubview:[self bigActionButton:@"Daemon Manager"
-                                          sub:@"Turn system services off and on"
-                                         icon:@"gearshape.2.fill"
-                                        color:UIColor.systemTealColor
-                                          sel:@selector(openDaemons)]];
-    [s addArrangedSubview:[self bigActionButton:@"Cache Cleaner"
-                                          sub:@"Free space from app caches"
-                                         icon:@"trash.fill"
-                                        color:UIColor.systemCyanColor
-                                          sel:@selector(openCleaner)]];
-    [s addArrangedSubview:[self bigActionButton:@"System Info"
-                                          sub:@"Battery, uptime, kernel access, storage"
-                                         icon:@"info.circle.fill"
-                                        color:UIColor.systemGreenColor
-                                          sel:@selector(openSystemInfo)]];
+    if (!kHomeToolsAvailable) {
+        [s addArrangedSubview:[self bigActionButton:@"Packages"
+                                              sub:@"Use the tweak packages for now"
+                                             icon:@"shippingbox.fill"
+                                            color:UIColor.systemBlueColor
+                                              sel:@selector(openPackagesTab)]];
+    }
+    // Needs no kernel access either.
+    [s addArrangedSubview:[self button:@"Process Viewer"
+                                   sub:@"Inspect processes without kernel access"
+                                  icon:@"list.bullet.rectangle.fill"
+                                 color:UIColor.systemIndigoColor
+                                   sel:@selector(openProcessViewer)
+                             available:YES]];
+    // Needs no kernel access on iOS 27, so it doesn't wait for the other tools.
+    [s addArrangedSubview:[self button:@"File Browser"
+                                   sub:@"Browse files and edit plists"
+                                  icon:@"folder.fill"
+                                 color:UIColor.systemBlueColor
+                                   sel:@selector(openFileBrowser)
+                             available:!ios27_unavailable_tool(@"filebrowser")]];
+    [s addArrangedSubview:[self button:@"Daemon Manager"
+                                   sub:@"Turn system services off and on"
+                                  icon:@"gearshape.2.fill"
+                                 color:UIColor.systemTealColor
+                                   sel:@selector(openDaemons)
+                             available:!ios27_unavailable_tool(@"daemons")]];
+    [s addArrangedSubview:[self button:file_access_applies() ? @"System Cleanup" : @"Cache Cleaner"
+                                   sub:file_access_applies() ? @"Delete crash logs" : @"Crash logs and app caches"
+                                  icon:@"trash.fill"
+                                 color:UIColor.systemCyanColor
+                                   sel:@selector(openCleaner)
+                             available:!ios27_unavailable_tool(@"cleaner")]];
+    [s addArrangedSubview:[self button:@"System Info"
+                                   sub:@"Battery, uptime, kernel access, storage"
+                                  icon:@"info.circle.fill"
+                                 color:UIColor.systemGreenColor
+                                   sel:@selector(openSystemInfo)
+                             available:!ios27_unavailable_tool(@"sysinfo")]];
     return card;
+}
+
+// A Tools row. While the tool is off it is dimmed, says so and ignores taps.
+- (UIView *)button:(NSString *)title sub:(NSString *)sub icon:(NSString *)iconName color:(UIColor *)color
+               sel:(SEL)sel available:(BOOL)available
+{
+    UIView *row = [self bigActionButton:title
+                                    sub:available ? sub : @"Not yet available"
+                                   icon:iconName
+                                  color:available ? color : UIColor.systemGrayColor
+                                    sel:sel];
+    if (!available) {
+        row.alpha = 0.55;
+        for (UIView *v in row.subviews) {
+            if ([v isKindOfClass:UIButton.class]) ((UIButton *)v).enabled = NO;
+        }
+    }
+    return row;
 }
 
 #pragma mark - Get Started
@@ -475,13 +502,23 @@ static const CGFloat kMargin = 20.0;
     UIView *card = [self card];
     UIStackView *s = [self vstackInCard:card spacing:12.0];
 
-    [s addArrangedSubview:[self sectionHeader:@"Get Started"]];
+    UIButton *hide = [UIButton buttonWithType:UIButtonTypeSystem];
+    [hide setTitle:@"Hide" forState:UIControlStateNormal];
+    hide.titleLabel.font = [UIFont systemFontOfSize:15.0];
+    [hide setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [hide setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [hide addTarget:self action:@selector(hideGetStarted) forControlEvents:UIControlEventTouchUpInside];
+    UIStackView *header = [[UIStackView alloc] initWithArrangedSubviews:@[ [self sectionHeader:@"Get Started"], hide ]];
+    header.alignment = UIStackViewAlignmentFirstBaseline;
+    [s addArrangedSubview:header];
 
-    [s addArrangedSubview:[self bigActionButton:@"Open QuickLoader"
-                                          sub:@"Run a local .js tweak file"
-                                         icon:@"bolt.fill"
-                                        color:UIColor.systemOrangeColor
-                                          sel:@selector(openQuickLoader)]];
+    if (!ios27_unavailable_key(kSettingsQuickLoaderEnabled)) {
+        [s addArrangedSubview:[self bigActionButton:@"Open QuickLoader"
+                                              sub:@"Run a local .js tweak file"
+                                             icon:@"bolt.fill"
+                                            color:UIColor.systemOrangeColor
+                                              sel:@selector(openQuickLoader)]];
+    }
     if (repotweaks_sources_enabled()) {
         [s addArrangedSubview:[self bigActionButton:@"Add a Source"
                                               sub:@"Browse and install JS tweaks from repos"
@@ -490,6 +527,26 @@ static const CGFloat kMargin = 20.0;
                                               sel:@selector(openSourcesTab)]];
     }
     return card;
+}
+
+// Settings → Launch Options brings it back.
+- (void)hideGetStarted
+{
+    [NSUserDefaults.standardUserDefaults setBool:NO forKey:kHomeShowsGetStarted];
+    self.showsGetStarted = NO;
+    UIView *card = self.getStartedCard;
+    if (!card) return;
+    // Only the card goes: a picture of it fades while the cards below move up.
+    UIView *picture = [card snapshotViewAfterScreenUpdates:NO];
+    picture.frame = card.frame;
+    if (picture) [self.stack insertSubview:picture atIndex:0];
+    [card removeFromSuperview];
+    [UIView animateWithDuration:0.4 delay:0 usingSpringWithDamping:1.0 initialSpringVelocity:0
+                        options:UIViewAnimationOptionAllowUserInteraction animations:^{
+        [self.view layoutIfNeeded];
+    } completion:nil];
+    [UIView animateWithDuration:0.15 animations:^{ picture.alpha = 0.0; }
+                     completion:^(BOOL finished) { [picture removeFromSuperview]; }];
 }
 
 - (UIView *)bigActionButton:(NSString *)title sub:(NSString *)sub icon:(NSString *)iconName color:(UIColor *)color sel:(SEL)sel
@@ -518,34 +575,43 @@ static const CGFloat kMargin = 20.0;
     t.text = title;
     t.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightSemibold];
     t.textColor = UIColor.labelColor;
-    [btn addSubview:t];
+    t.numberOfLines = 0;
 
     UILabel *d = [[UILabel alloc] init];
     d.translatesAutoresizingMaskIntoConstraints = NO;
     d.text = sub;
     d.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightRegular];
     d.textColor = UIColor.secondaryLabelColor;
-    [btn addSubview:d];
+    d.numberOfLines = 0;
+
+    // Long texts wrap before the chevron and make the row taller.
+    UIStackView *texts = [[UIStackView alloc] initWithArrangedSubviews:@[ t, d ]];
+    texts.translatesAutoresizingMaskIntoConstraints = NO;
+    texts.axis = UILayoutConstraintAxisVertical;
+    texts.spacing = 2.0;
+    [btn addSubview:texts];
 
     UIImageView *chev = [[UIImageView alloc] initWithImage:
         [UIImage systemImageNamed:@"chevron.right"
                withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:12.0 weight:UIImageSymbolWeightBold]]];
     chev.translatesAutoresizingMaskIntoConstraints = NO;
     chev.tintColor = [color colorWithAlphaComponent:0.6];
+    [chev setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [chev setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
     [btn addSubview:chev];
 
     [NSLayoutConstraint activateConstraints:@[
-        [btn.heightAnchor   constraintEqualToConstant:64.0],
+        [btn.heightAnchor   constraintGreaterThanOrEqualToConstant:64.0],
         [dot.leadingAnchor  constraintEqualToAnchor:btn.leadingAnchor constant:14.0],
         [dot.centerYAnchor  constraintEqualToAnchor:btn.centerYAnchor],
         [dot.widthAnchor    constraintEqualToConstant:36.0],
         [dot.heightAnchor   constraintEqualToConstant:36.0],
         [iv.centerXAnchor   constraintEqualToAnchor:dot.centerXAnchor],
         [iv.centerYAnchor   constraintEqualToAnchor:dot.centerYAnchor],
-        [t.leadingAnchor    constraintEqualToAnchor:dot.trailingAnchor constant:12.0],
-        [t.bottomAnchor     constraintEqualToAnchor:btn.centerYAnchor constant:0.0],
-        [d.leadingAnchor    constraintEqualToAnchor:t.leadingAnchor],
-        [d.topAnchor        constraintEqualToAnchor:t.bottomAnchor constant:2.0],
+        [texts.leadingAnchor  constraintEqualToAnchor:dot.trailingAnchor constant:12.0],
+        [texts.trailingAnchor constraintEqualToAnchor:chev.leadingAnchor constant:-8.0],
+        [texts.centerYAnchor  constraintEqualToAnchor:btn.centerYAnchor],
+        [texts.topAnchor      constraintGreaterThanOrEqualToAnchor:btn.topAnchor constant:10.0],
         [chev.trailingAnchor constraintEqualToAnchor:btn.trailingAnchor constant:-14.0],
         [chev.centerYAnchor  constraintEqualToAnchor:btn.centerYAnchor],
     ]];
@@ -630,59 +696,6 @@ static const CGFloat kMargin = 20.0;
     h.font = [UIFont systemFontOfSize:20.0 weight:UIFontWeightBold];
     h.textColor = UIColor.labelColor;
     return h;
-}
-
-- (UIView *)compactRow:(NSString *)text icon:(NSString *)iconName color:(UIColor *)color
-{
-    UIView *row = [[UIView alloc] init];
-
-    UIView *dot = [[UIView alloc] init];
-    dot.translatesAutoresizingMaskIntoConstraints = NO;
-    dot.backgroundColor = [color colorWithAlphaComponent:0.14];
-    dot.layer.cornerRadius = 16.0;
-    [row addSubview:dot];
-
-    UIImageView *iv = [[UIImageView alloc] initWithImage:
-        [UIImage systemImageNamed:iconName
-               withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:14.0 weight:UIImageSymbolWeightSemibold]]];
-    iv.translatesAutoresizingMaskIntoConstraints = NO;
-    iv.tintColor = color;
-    iv.contentMode = UIViewContentModeCenter;
-    [dot addSubview:iv];
-
-    UILabel *lbl = [[UILabel alloc] init];
-    lbl.translatesAutoresizingMaskIntoConstraints = NO;
-    lbl.text = text;
-    lbl.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightMedium];
-    lbl.textColor = UIColor.labelColor;
-    lbl.numberOfLines = 0;
-    [row addSubview:lbl];
-
-    [NSLayoutConstraint activateConstraints:@[
-        [dot.leadingAnchor constraintEqualToAnchor:row.leadingAnchor],
-        [dot.topAnchor     constraintEqualToAnchor:row.topAnchor],
-        [dot.widthAnchor   constraintEqualToConstant:32.0],
-        [dot.heightAnchor  constraintEqualToConstant:32.0],
-        [iv.centerXAnchor  constraintEqualToAnchor:dot.centerXAnchor],
-        [iv.centerYAnchor  constraintEqualToAnchor:dot.centerYAnchor],
-        [lbl.leadingAnchor constraintEqualToAnchor:dot.trailingAnchor constant:12.0],
-        [lbl.trailingAnchor constraintEqualToAnchor:row.trailingAnchor],
-        // Centered on the icon when it fits one line; a longer text grows
-        // downwards from the row's top instead of up into the row above.
-        [lbl.topAnchor constraintGreaterThanOrEqualToAnchor:row.topAnchor],
-        [row.bottomAnchor  constraintGreaterThanOrEqualToAnchor:dot.bottomAnchor],
-        [row.bottomAnchor  constraintGreaterThanOrEqualToAnchor:lbl.bottomAnchor],
-    ]];
-    NSLayoutConstraint *center = [lbl.centerYAnchor constraintEqualToAnchor:dot.centerYAnchor];
-    center.priority = UILayoutPriorityDefaultHigh;   // yields to the top limit for long texts
-    center.active = YES;
-    // Hug the taller of icon and text, so the row is never taller than needed.
-    for (UIView *v in @[ dot, lbl ]) {
-        NSLayoutConstraint *hug = [row.bottomAnchor constraintEqualToAnchor:v.bottomAnchor];
-        hug.priority = UILayoutPriorityDefaultLow;
-        hug.active = YES;
-    }
-    return row;
 }
 
 - (UIView *)linkCell:(NSString *)title icon:(NSString *)iconName color:(UIColor *)color url:(NSString *)url sep:(BOOL)sep
@@ -803,21 +816,6 @@ static const CGFloat kMargin = 20.0;
     }
 }
 
-- (void)runExploit
-{
-    __weak typeof(self) weakSelf = self;
-    settings_run_exploit_with_log(self, ^(BOOL ready) {
-        typeof(self) me = weakSelf;
-        [me updateKernelAccessRow];
-        if (!ready || !me || me.presentedViewController) return;
-        UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Kernel Access Ready"
-            message:@"Process Viewer, File Browser, Daemon Manager, Cache Cleaner and System Info can use it now."
-            preferredStyle:UIAlertControllerStyleAlert];
-        [ac addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
-        [me presentViewController:ac animated:YES completion:nil];
-    });
-}
-
 - (void)openProcessViewer
 {
     [self.navigationController pushViewController:settings_make_process_viewer() animated:YES];
@@ -841,22 +839,6 @@ static const CGFloat kMargin = 20.0;
 - (void)openFileBrowser
 {
     [self.navigationController pushViewController:settings_make_file_browser() animated:YES];
-}
-
-- (void)openWhatsNew
-{
-    UITabBarController *tab = self.tabBarController;
-    if (!tab) return;
-    for (NSUInteger i = 0; i < tab.viewControllers.count; i++) {
-        UIViewController *vc = tab.viewControllers[i];
-        if (!CyanideStringMatchesEnglish(vc.tabBarItem.title, @"Settings")) continue;
-        UINavigationController *nav = [vc isKindOfClass:UINavigationController.class] ? (UINavigationController *)vc : nil;
-        [nav popToRootViewControllerAnimated:NO];
-        tab.selectedIndex = i;
-        UIViewController *root = nav.viewControllers.firstObject;
-        if ([root isKindOfClass:SettingsViewController.class]) [(SettingsViewController *)root showWhatsNew];
-        return;
-    }
 }
 
 - (void)openSourcesTab

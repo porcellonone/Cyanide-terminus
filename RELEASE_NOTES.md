@@ -27,6 +27,25 @@ activity, omit it.
 
 ## Pending
 
+- Fixed resprings caused by a run keeping the Home Screen busy for too long.
+- Fixed Cyanide using too much power after a run.
+- Enabled iOS 27.0, using the same setup as 27.0.1.
+- iPhone 16, 16 Plus, 16 Pro and 16 Pro Max on iOS 27.2 and 27.2.1: a run now continues once the kernel write is confirmed (not yet tested on an iPhone 16).
+- Process Viewer works on iOS 27 without kernel access and can refresh by itself. Based on research from SysMetricMeasurement by abooodix0.
+- System Info is available from the Home tab and asks before a run.
+- Supervision, MobileGestalt, Watch Pairing, Call Recording Sound and 3-App Limit are available on iOS 27, on iPhones where file access works (not yet confirmed on a device).
+- File Browser: optional read-only Root Access on iOS 27 (not yet confirmed on a device).
+- Daemon Manager is available on iOS 27, and marks services iOS won't let you turn off.
+- OTA Updates can block iOS updates where iOS 27 forces its update services on (tested on an iPhone 11 Pro with 27.2.1). Based on Stasis by forcequitOS and OTADisabler by ichitaso.
+- Fixed the phone freezing after setting Lock Screen Duration, and reading its current value is much faster.
+- Fixed the update check, which never found beta versions.
+- Cache Cleaner is now System Cleanup on iOS 27 and only deletes crash logs. For app caches, use WQ Files.
+- Lock Screen Duration, Automation Banners, Watch Pairing, Call Recording Sound and Hide Home Bar moved to Settings → Tweaks.
+- Fixed Home Screen icons differing slightly in size with a custom icon size.
+- Fixed long texts running past the cards on the Home tab on small iPhones.
+- Cyanide can run again after being force-closed during a session, without a restart.
+- iPhone 12 models are turned off for now, because kernel access fails on them.
+
 ## Released
 
 ### v1.42.0 - 2026-12-14

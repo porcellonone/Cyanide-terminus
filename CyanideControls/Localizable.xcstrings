@@ -106,7 +106,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "CarPlay"
+            "value": "CarPlay 车载"
           }
         },
         "es": {
@@ -260,7 +260,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "CarPlay 用时比预期更长。"
+            "value": "CarPlay 车载的响应时间比预期长。"
           }
         }
       }
@@ -282,7 +282,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无需 Siri 的 CarPlay"
+            "value": "无需 Siri 使用 CarPlay 车载"
           }
         },
         "es": {
@@ -436,7 +436,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cyanide 无法接收此请求。"
+            "value": "Cyanide 无法处理此请求。"
           }
         }
       }
@@ -458,7 +458,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "允许在当前连接中关闭 Siri 时启动 CarPlay。"
+            "value": "关闭 Siri 时也能启动 CarPlay 车载，仅对当前连接有效。"
           }
         },
         "es": {
@@ -700,7 +700,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "定位服务用时比预期更长。"
+            "value": "定位服务的响应时间比预期长。"
           }
         }
       }
@@ -722,7 +722,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "定位服务已开启"
+            "value": "开启定位服务"
           }
         },
         "es": {
@@ -988,7 +988,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开 Cyanide，以便在当前连接中关闭 Siri 时启动 CarPlay。"
+            "value": "打开 Cyanide，让 CarPlay 车载在 Siri 关闭时也能启动，仅对当前连接有效。"
           }
         },
         "es": {
@@ -1076,7 +1076,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开 Cyanide 以重新启动设备。需要先前运行 Cyanide 时获得的内核访问权限。"
+            "value": "打开 Cyanide 并重启设备。需要此前运行 Cyanide 时获得的内核访问权限。"
           }
         },
         "es": {
@@ -1164,7 +1164,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开 Cyanide 以重新启动 SpringBoard。运行中的微调会先停止。"
+            "value": "打开 Cyanide 并重新启动 SpringBoard。实时插件会先停止。"
           }
         },
         "es": {
@@ -1252,7 +1252,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开 Cyanide 以开启或关闭定位服务。"
+            "value": "打开 Cyanide 并开启或关闭定位服务。"
           }
         },
         "es": {
@@ -1411,94 +1411,6 @@
         }
       }
     },
-    "Reboots the device through Cyanide. Needs kernel access from an earlier run.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Startet das Gerät über Cyanide neu. Benötigt Kernel-Zugriff aus einem früheren Durchlauf."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Redémarre l’appareil via Cyanide. Nécessite un accès au noyau obtenu lors d’une exécution précédente."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "通过 Cyanide 重新启动设备。需要先前运行时获得的内核访问权限。"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reinicia el dispositivo a través de Cyanide. Requiere acceso al kernel obtenido en una ejecución anterior."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Riavvia il dispositivo tramite Cyanide. Richiede l’accesso al kernel ottenuto in un’esecuzione precedente."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cyanideを使ってデバイスを再起動します。以前の実行で取得したカーネルアクセスが必要です。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cyanide를 사용해 기기를 재시동합니다. 이전 실행에서 얻은 커널 접근 권한이 필요합니다."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uruchamia ponownie urządzenie za pomocą Cyanide. Wymaga dostępu do jądra z wcześniejszego uruchomienia."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reinicia o dispositivo pelo Cyanide. Requer acesso ao kernel obtido em uma execução anterior."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Перезагружает устройство через Cyanide. Требуется доступ к ядру, полученный при предыдущем запуске."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "เริ่มการทำงานของอุปกรณ์ใหม่ผ่าน Cyanide ต้องใช้สิทธิ์เข้าถึงเคอร์เนลจากการเรียกใช้ก่อนหน้า"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aygıtı Cyanide üzerinden yeniden başlatır. Önceki bir çalıştırmadan kalan çekirdek erişimi gerekir."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Khởi động lại thiết bị qua Cyanide. Cần quyền truy cập kernel từ một lần chạy trước."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يعيد تشغيل الجهاز عبر Cyanide. يتطلّب وصولًا إلى النواة من تشغيل سابق."
-          }
-        }
-      }
-    },
     "Respring": {
       "localizations": {
         "de": {
@@ -1516,7 +1428,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Respring"
+            "value": "注销"
           }
         },
         "es": {
@@ -1583,94 +1495,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "إعادة تشغيل SpringBoard"
-          }
-        }
-      }
-    },
-    "Restarts SpringBoard through Cyanide.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Startet SpringBoard über Cyanide neu."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Redémarre SpringBoard via Cyanide."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "通过 Cyanide 重新启动 SpringBoard。"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reinicia SpringBoard a través de Cyanide."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Riavvia SpringBoard tramite Cyanide."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cyanideを使ってSpringBoardを再起動します。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cyanide를 사용해 SpringBoard를 재시동합니다."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uruchamia ponownie SpringBoard za pomocą Cyanide."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reinicia o SpringBoard pelo Cyanide."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Перезапускает SpringBoard через Cyanide."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "เริ่มการทำงานของ SpringBoard ใหม่ผ่าน Cyanide"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "SpringBoard’u Cyanide üzerinden yeniden başlatır."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Khởi động lại SpringBoard qua Cyanide."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يعيد تشغيل SpringBoard عبر Cyanide."
           }
         }
       }
@@ -1846,7 +1670,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重启用时比预期更长。"
+            "value": "重启所需的时间比预期长。"
           }
         }
       }
@@ -1934,95 +1758,693 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Respring 用时比预期更长。"
+            "value": "注销所需的时间比预期长。"
           }
         }
       }
     },
-    "Turns Location Services on or off through Cyanide.": {
+    "Location Services Action": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定位服务操作"
+          }
+        }
+      }
+    },
+    "Toggle": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换"
+          }
+        }
+      }
+    },
+    "Turn On": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启"
+          }
+        }
+      }
+    },
+    "Turn Off": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭"
+          }
+        }
+      }
+    },
+    "Action": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "操作"
+          }
+        }
+      }
+    },
+    "${action} Location Services": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${action}定位服务"
+          }
+        }
+      }
+    },
+    "Opens Cyanide to turn Location Services on, off, or toggle it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 Cyanide 并开启、关闭或切换定位服务。"
+          }
+        }
+      }
+    },
+    "CC Location Toggle": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Schaltet die Ortungsdienste über Cyanide ein oder aus."
+            "value": "CC Location Toggle"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Active ou désactive le service de localisation via Cyanide."
+            "value": "CC Location Toggle"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "通过 Cyanide 开启或关闭定位服务。"
+            "value": "控制中心定位开关"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activa o desactiva la localización a través de Cyanide."
+            "value": "CC Location Toggle"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Attiva o disattiva la localizzazione tramite Cyanide."
+            "value": "CC Location Toggle"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cyanideを使って位置情報サービスをオンまたはオフにします。"
+            "value": "CC Location Toggle"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cyanide를 사용해 위치 서비스를 켜거나 끕니다."
+            "value": "CC Location Toggle"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Włącza lub wyłącza usługi lokalizacji za pomocą Cyanide."
+            "value": "CC Location Toggle"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ativa ou desativa os Serviços de Localização pelo Cyanide."
+            "value": "CC Location Toggle"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Включает или выключает службы геолокации через Cyanide."
+            "value": "CC Location Toggle"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "เปิดหรือปิดบริการหาตำแหน่งที่ตั้งผ่าน Cyanide"
+            "value": "CC Location Toggle"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Konum Servisleri’ni Cyanide üzerinden açar veya kapatır."
+            "value": "CC Location Toggle"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bật hoặc tắt Dịch vụ định vị qua Cyanide."
+            "value": "CC Location Toggle"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يشغّل خدمات الموقع أو يوقفها عبر Cyanide."
+            "value": "CC Location Toggle"
+          }
+        }
+      }
+    },
+    "Run Cyanide first": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erst Cyanide ausführen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lancez d’abord Cyanide"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先运行 Cyanide"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejecuta Cyanide primero"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esegui prima Cyanide"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先にCyanideを実行"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "먼저 Cyanide 실행"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Najpierw uruchom Cyanide"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Execute o Cyanide primeiro"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сначала запустите Cyanide"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เรียกใช้ Cyanide ก่อน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Önce Cyanide'ı çalıştırın"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hãy chạy Cyanide trước"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شغّل Cyanide أولًا"
+          }
+        }
+      }
+    },
+    "CC Respring": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Respring"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Respring"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "控制中心注销"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Respring"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Respring"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Respring"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Respring"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Respring"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Respring"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Respring"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Respring"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Respring"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Respring"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Respring"
+          }
+        }
+      }
+    },
+    "Turns Location Services on or off without opening Cyanide. Needs the CC Toggles package.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schaltet die Ortungsdienste ein oder aus, ohne Cyanide zu öffnen. Benötigt das Paket „CC Toggles“."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active ou désactive le service de localisation sans ouvrir Cyanide. Nécessite le paquet CC Toggles."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无需打开 Cyanide 即可打开或关闭定位服务。需要“控制中心按钮”插件。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activa o desactiva la localización sin abrir Cyanide. Requiere el paquete CC Toggles."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attiva o disattiva la localizzazione senza aprire Cyanide. Richiede il pacchetto CC Toggles."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cyanideを開かずに位置情報サービスをオン/オフします。CC Togglesパッケージが必要です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cyanide를 열지 않고 위치 서비스를 켜거나 끕니다. CC Toggles 패키지가 필요합니다."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Włącza lub wyłącza usługi lokalizacji bez otwierania Cyanide. Wymaga pakietu CC Toggles."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ativa ou desativa a localização sem abrir o Cyanide. Requer o pacote CC Toggles."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включает или выключает службы геолокации без открытия Cyanide. Нужен пакет CC Toggles."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เปิดหรือปิดบริการหาตำแหน่งที่ตั้งโดยไม่ต้องเปิด Cyanide ต้องใช้แพ็กเกจ CC Toggles"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cyanide'ı açmadan Konum Servisleri'ni açar veya kapatır. CC Toggles paketini gerektirir."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bật hoặc tắt Dịch vụ định vị mà không cần mở Cyanide. Cần gói CC Toggles."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يشغّل خدمات الموقع أو يوقفها دون فتح Cyanide. يتطلب حزمة CC Toggles."
+          }
+        }
+      }
+    },
+    "Restarts SpringBoard without opening Cyanide. Needs the CC Toggles package.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Startet SpringBoard neu, ohne Cyanide zu öffnen. Benötigt das Paket „CC Toggles“."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redémarre SpringBoard sans ouvrir Cyanide. Nécessite le paquet CC Toggles."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无需打开 Cyanide 即可重新启动 SpringBoard。需要“控制中心按钮”插件。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reinicia SpringBoard sin abrir Cyanide. Requiere el paquete CC Toggles."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riavvia SpringBoard senza aprire Cyanide. Richiede il pacchetto CC Toggles."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cyanideを開かずにSpringBoardを再起動します。CC Togglesパッケージが必要です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cyanide를 열지 않고 SpringBoard를 재시동합니다. CC Toggles 패키지가 필요합니다."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uruchamia ponownie SpringBoard bez otwierania Cyanide. Wymaga pakietu CC Toggles."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reinicia o SpringBoard sem abrir o Cyanide. Requer o pacote CC Toggles."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перезапускает SpringBoard без открытия Cyanide. Нужен пакет CC Toggles."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เริ่มการทำงานของ SpringBoard ใหม่โดยไม่ต้องเปิด Cyanide ต้องใช้แพ็กเกจ CC Toggles"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cyanide'ı açmadan SpringBoard’u yeniden başlatır. CC Toggles paketini gerektirir."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khởi động lại SpringBoard mà không cần mở Cyanide. Cần gói CC Toggles."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يعيد تشغيل SpringBoard دون فتح Cyanide. يتطلب حزمة CC Toggles."
+          }
+        }
+      }
+    },
+    "CC Reboot": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Reboot"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Reboot"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "控制中心重启"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Reboot"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Reboot"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Reboot"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Reboot"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Reboot"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Reboot"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Reboot"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Reboot"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Reboot"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Reboot"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC Reboot"
+          }
+        }
+      }
+    },
+    "Restarts the device without opening Cyanide. Needs the CC Toggles package.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Startet das Gerät neu, ohne Cyanide zu öffnen. Benötigt das Paket „CC Toggles“."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redémarre l’appareil sans ouvrir Cyanide. Nécessite le paquet CC Toggles."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无需打开 Cyanide 即可重启设备。需要“控制中心按钮”插件。"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reinicia el dispositivo sin abrir Cyanide. Requiere el paquete CC Toggles."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riavvia il dispositivo senza aprire Cyanide. Richiede il pacchetto CC Toggles."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cyanideを開かずにデバイスを再起動します。CC Togglesパッケージが必要です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cyanide를 열지 않고 기기를 재시동합니다. CC Toggles 패키지가 필요합니다."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uruchamia ponownie urządzenie bez otwierania Cyanide. Wymaga pakietu CC Toggles."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reinicia o dispositivo sem abrir o Cyanide. Requer o pacote CC Toggles."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перезагружает устройство без открытия Cyanide. Нужен пакет CC Toggles."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เริ่มการทำงานของอุปกรณ์ใหม่โดยไม่ต้องเปิด Cyanide ต้องใช้แพ็กเกจ CC Toggles"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cyanide'ı açmadan aygıtı yeniden başlatır. CC Toggles paketini gerektirir."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khởi động lại thiết bị mà không cần mở Cyanide. Cần gói CC Toggles."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يعيد تشغيل الجهاز دون فتح Cyanide. يتطلب حزمة CC Toggles."
           }
         }
       }

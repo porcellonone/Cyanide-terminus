@@ -13,10 +13,12 @@
 //
 
 #import "tendies.h"
-#import "darksword_ota.h"
+#import "font_overwrite.h"
+#import "ota_disabler.h"
 #import "../LogTextView.h"
 #import "../SBLArchiveExtractor.h"
 #import "../utils/process.h"
+#import "../utils/file_access.h"
 #import <signal.h>
 
 static NSString * const kTDPosterBoardID   = @"com.apple.PosterBoard";
@@ -49,29 +51,52 @@ static void td_set_added(NSArray<NSDictionary *> *list)
 
 #pragma mark - PosterBoard's container
 
+static BOOL td_prepare_access(void)
+{
+    if (file_access_applies() && file_access_ensure(NULL)) return YES;
+    // hotd0g is unavailable or failed (signature, carrier, service). Terminus
+    // root tokens are the last resort; prepare_var_rw() uses them
+    // once the shared helper has asked for and acquired a session.
+    return prepare_var_rw();
+}
+
+static NSString * const kTDStore = @"Library/Application Support/PRBPosterExtensionDataStore";
+
+// By its name in the container's record, or by the wallpaper store only
+// PosterBoard has, for when the records can't be read.
 static NSString *td_posterboard_container(void)
 {
     static NSString *cached;
-    if (cached && [NSFileManager.defaultManager fileExistsAtPath:cached]) return cached;
+    NSFileManager *fm = NSFileManager.defaultManager;
+    if (cached && [fm fileExistsAtPath:cached]) return cached;
     NSString *root = @"/private/var/mobile/Containers/Data/Application";
-    NSArray *names = [NSFileManager.defaultManager contentsOfDirectoryAtPath:root error:nil];
+    NSError *error = nil;
+    NSArray *names = [fm contentsOfDirectoryAtPath:root error:&error];
+    NSString *withStore = nil;
+    NSUInteger records = 0;
     for (NSString *name in names) {
         NSString *dir = [root stringByAppendingPathComponent:name];
         NSString *meta = [dir stringByAppendingPathComponent:@".com.apple.mobile_container_manager.metadata.plist"];
         NSDictionary *plist = [NSDictionary dictionaryWithContentsOfFile:meta];
+        if (plist) records++;
         if ([plist[@"MCMMetadataIdentifier"] isEqual:kTDPosterBoardID]) {
             cached = dir;
             return dir;
         }
+        if (!withStore && [fm fileExistsAtPath:[dir stringByAppendingPathComponent:kTDStore]]) withStore = dir;
     }
-    return nil;
+    printf("[TENDIES] PosterBoard not in %lu folder(s), %lu readable record(s), store %s%s%s\n",
+           (unsigned long)names.count, (unsigned long)records, withStore ? "found" : "not found",
+           error ? ": " : "", error ? error.localizedDescription.UTF8String : "");
+    cached = withStore;
+    return withStore;
 }
 
 // .../PRBPosterExtensionDataStore/<version>/Extensions. The version is 61 on
 // iOS 17 and 18; take the highest one PosterBoard actually has.
 static NSString *td_extensions_root(NSString *container)
 {
-    NSString *store = [container stringByAppendingPathComponent:@"Library/Application Support/PRBPosterExtensionDataStore"];
+    NSString *store = [container stringByAppendingPathComponent:kTDStore];
     NSInteger best = -1;
     for (NSString *name in [NSFileManager.defaultManager contentsOfDirectoryAtPath:store error:nil]) {
         NSInteger v = name.integerValue;
@@ -221,6 +246,9 @@ static void td_randomize_id(NSString *descriptor)
 // again right away. Same kill as the Process Viewer (KRW identity checks).
 static BOOL td_restart_posterboard(void)
 {
+    // iOS 27: only from inside SpringBoard, which the user starts
+    // (tendies_restart_posterboard_in_session).
+    if (file_access_applies()) return NO;
     static procmgr_entry_t entries[2048];
     int n = procmgr_list(entries, 2048);
     if (n < 0) return NO;
@@ -236,6 +264,21 @@ static BOOL td_restart_posterboard(void)
     return killed || !found;
 }
 
+static NSString *td_restart_hint(void)
+{
+    return file_access_applies()
+        ? @"The gallery changes after PosterBoard restarts. A respring isn't enough: tap Restart PosterBoard, or restart your device."
+        : @"PosterBoard couldn't be restarted; restart the device to see the new wallpapers";
+}
+
+BOOL tendies_restart_posterboard_in_session(void)
+{
+    int failed = fontow_end_processes(^BOOL(NSString *name) { return [name isEqualToString:@"PosterBoard"]; });
+    log_user(failed == 0 ? "[OK] Tendies: PosterBoard restarted\n"
+                         : "[WARN] Tendies: PosterBoard couldn't be restarted. Restart the device instead.\n");
+    return failed == 0;
+}
+
 #pragma mark - Install / remove
 
 static NSString *td_display_name(NSURL *file)
@@ -249,7 +292,7 @@ BOOL tendies_install(NSArray<NSURL *> *files, NSUInteger *added, NSString **mess
     __autoreleasing NSString *dummy = nil;
     if (!message) message = &dummy;
     if (added) *added = 0;
-    if (!darksword_prepare_var_rw()) {
+    if (!td_prepare_access()) {
         *message = @"No access to /private/var (the sandbox could not be lifted).";
         return NO;
     }
@@ -328,7 +371,7 @@ BOOL tendies_install(NSArray<NSURL *> *files, NSUInteger *added, NSString **mess
     if (added) *added = total;
 
     if (total > 0 && !td_restart_posterboard()) {
-        [problems addObject:@"PosterBoard couldn't be restarted; restart the device to see the new wallpapers"];
+        [problems addObject:td_restart_hint()];
     }
     for (NSString *p in problems) log_user("[TENDIES] %s\n", p.UTF8String);
     if (total == 0) {
@@ -344,7 +387,7 @@ BOOL tendies_remove(NSArray<NSString *> *paths, NSString **message)
 {
     __autoreleasing NSString *dummy = nil;
     if (!message) message = &dummy;
-    if (!darksword_prepare_var_rw()) {
+    if (!td_prepare_access()) {
         *message = @"No access to /private/var (the sandbox could not be lifted).";
         return NO;
     }
@@ -381,7 +424,8 @@ BOOL tendies_remove(NSArray<NSString *> *paths, NSString **message)
         }
     }
     td_set_added(keep);
-    if (removed > 0) (void)td_restart_posterboard();
+    if (removed > 0 && !td_restart_posterboard())
+        *message = file_access_applies() ? td_restart_hint() : @"Restart the device for the gallery to update.";
     log_user("[%s] Tendies: removed %lu wallpaper%s%s\n", failed ? "WARN" : "OK", (unsigned long)removed,
              removed == 1 ? "" : "s", failed ? ", some failed (see log)" : "");
     if (failed) *message = @"Some wallpapers couldn't be removed. See the [TENDIES] lines in the log.";

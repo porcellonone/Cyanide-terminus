@@ -18,10 +18,11 @@
 
 #import "../LogTextView.h"
 #import "../SBLArchiveExtractor.h"
-#import "../kexploit/kexploit_opa334.h"
-#import "../kexploit/persistence.h"
+#import "../kexploit/kernel_session.h"
 #import "../kexploit/vnode.h"
 #import "../utils/sandbox.h"
+#import "../utils/file_access.h"
+#import "../kexploit/terminus_backend.h"
 
 #import <errno.h>
 #import <fcntl.h>
@@ -90,6 +91,40 @@ static BOOL                         g_pt_backup_counts_ok = NO;
 static double pt_cache_now(void)
 {
     return (double)clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) / 1000000000.0;
+}
+
+// Ownership and modes. The keypad art is usually mobile-owned, but its group
+// can differ from the app's. A plain chown/chmod is tried first; if the
+// process can't set the group (or the kernel refuses), the APFS inode helper
+// applies the same change. This is what keeps a temp file's identity equal to
+// the original without needing uid 0. Only with kernel access open: otherwise
+// the helper would take its pre-iOS 27 kernel path.
+static int pt_chmod(const char *path, mode_t mode)
+{
+    int rc = file_access_applies() ? chmod(path, mode & 07777) : vnode_apfs_chmod(path, mode);
+    if (rc != 0 && file_access_applies() && terminus_backend_is_ready()) {
+        int plainErrno = errno;
+        rc = vnode_apfs_chmod(path, mode);
+        if (rc != 0) {
+            log_user("[PASSCODE] chmod %s failed errno=%d; APFS fallback failed.\n",
+                     path, plainErrno);
+        }
+    }
+    return rc;
+}
+
+static int pt_chown(const char *path, uid_t uid, gid_t gid)
+{
+    int rc = file_access_applies() ? chown(path, uid, gid) : vnode_apfs_chown(path, uid, gid);
+    if (rc != 0 && file_access_applies() && terminus_backend_is_ready()) {
+        int plainErrno = errno;
+        rc = vnode_apfs_chown(path, uid, gid);
+        if (rc != 0) {
+            log_user("[PASSCODE] chown %s to %u:%u failed errno=%d; APFS fallback failed.\n",
+                     path, (unsigned)uid, (unsigned)gid, plainErrno);
+        }
+    }
+    return rc;
 }
 
 // Caller must hold g_pt_cache_lock.
@@ -358,7 +393,7 @@ static bool pt_retry_pending_dir_modes(void)
                 [pending removeObjectForKey:dir];
                 continue;
             }
-            (void)vnode_apfs_chmod(dir.UTF8String, desired);
+            (void)pt_chmod(dir.UTF8String, desired);
             memset(&st, 0, sizeof(st));
             if (stat(dir.UTF8String, &st) == 0 && S_ISDIR(st.st_mode) &&
                 (st.st_mode & 07777) == (saved & 07777)) {
@@ -392,10 +427,17 @@ static bool pt_write_data_to_target(NSData *data,
                                     NSString *targetPath,
                                     NSMutableDictionary<NSString *, NSNumber *> *lockedDirs)
 {
-    if (data.length == 0 || targetPath.length == 0) return false;
+    if (data.length == 0 || targetPath.length == 0) {
+        log_user("[PASSCODE] Internal error: empty art or target path.\n");
+        return false;
+    }
 
     NSString *dir = targetPath.stringByDeletingLastPathComponent;
-    if (dir.length == 0) return false;
+    if (dir.length == 0) {
+        log_user("[PASSCODE] Could not determine the keypad folder for %s.\n",
+                 targetPath.UTF8String);
+        return false;
+    }
 
     struct stat dirStat = {0};
     if (stat(dir.UTF8String, &dirStat) != 0) {
@@ -409,7 +451,7 @@ static bool pt_write_data_to_target(NSData *data,
         if ((dirStat.st_mode & S_IFMT) == 0) {
             log_user("[PASSCODE] Repairing typeless keypad folder %s (mode=%o).\n",
                      dir.UTF8String, (unsigned)dirStat.st_mode);
-            (void)vnode_apfs_chmod(dir.UTF8String,
+            (void)pt_chmod(dir.UTF8String,
                                    S_IFDIR | (dirStat.st_mode & 07777));
             memset(&dirStat, 0, sizeof(dirStat));
             if (stat(dir.UTF8String, &dirStat) == 0 && S_ISDIR(dirStat.st_mode)) {
@@ -426,89 +468,44 @@ static bool pt_write_data_to_target(NSData *data,
         }
     }
 
-    if (lockedDirs[dir] == nil) {
-        NSMutableDictionary<NSString *, NSNumber *> *pending = pt_pending_dir_modes();
-        NSNumber *recorded = pending[dir];
-        // If a previous restore failed, `recorded` is the only copy of the
-        // original mode. Never overwrite it with the already-widened mode.
-        mode_t originalMode = recorded != nil ? (mode_t)recorded.unsignedIntValue
-                                               : dirStat.st_mode;   // keep S_IFDIR
-        lockedDirs[dir] = @(originalMode);
-        if (recorded == nil) {
-            pending[dir] = @(originalMode);
-            pt_save_pending_dir_modes(pending);
-        }
-        mode_t writableDirMode = S_IFDIR | (dirStat.st_mode & 07777) |
-                                 S_IWUSR | S_IXUSR;
-        if ((writableDirMode & 07777) != (dirStat.st_mode & 07777)) {
-            // Record the original mode BEFORE the kernel call. vnode_apfs_chmod
-            // sets the mode and then verifies it, so it can apply the change and
-            // still report failure — which would leave the folder widened with
-            // nothing recorded to restore.
-            if (vnode_apfs_chmod(dir.UTF8String, writableDirMode) != 0) {
-                log_user("[PASSCODE] Could not unlock the keypad folder for writing: %s.\n",
-                         dir.UTF8String);
-                return false;
-            }
-        }
+    struct stat fileStat = {0};
+    if (stat(targetPath.UTF8String, &fileStat) != 0 ||
+        !S_ISREG(fileStat.st_mode)) {
+        log_user("[PASSCODE] keypad target is unavailable: %s (errno=%d: %s).\n",
+                 targetPath.lastPathComponent.UTF8String,
+                 errno, strerror(errno));
+        return false;
+    }
+    (void)lockedDirs;
+
+    // Match Lara's proven write path: modify the existing cache file in place.
+    // TelephonyUI accepts a direct truncate/write while replacing the file via
+    // a temporary file and rename can be rejected even after sandbox access is
+    // available. The caller already saved the original and will roll it back
+    // if the read-back verification fails.
+    int fd = open(targetPath.fileSystemRepresentation, O_WRONLY | O_TRUNC | O_NOFOLLOW);
+    if (fd < 0) {
+        log_user("[PASSCODE] direct open failed for %s (errno=%d: %s).\n",
+                 targetPath.lastPathComponent.UTF8String, errno, strerror(errno));
+        return false;
     }
 
-    struct stat fileStat = {0};
-    bool existed = (stat(targetPath.UTF8String, &fileStat) == 0);
-    mode_t finalMode = existed ? (fileStat.st_mode & 07777) : 0644;
-    uid_t finalUid = existed ? fileStat.st_uid : dirStat.st_uid;
-    gid_t finalGid = existed ? fileStat.st_gid : dirStat.st_gid;
+    bool ok = pt_write_all(fd, data.bytes, data.length);
+    int writeError = ok ? 0 : errno;
+    if (ok && ftruncate(fd, (off_t)data.length) != 0) {
+        ok = false;
+        writeError = errno;
+    }
+    if (close(fd) != 0 && ok) {
+        ok = false;
+        writeError = errno;
+    }
 
-    NSString *tmpName = [NSString stringWithFormat:@".%@.cyanide.tmp",
-                         targetPath.lastPathComponent];
-    NSString *tmpPath = [dir stringByAppendingPathComponent:tmpName];
-
-    bool ok = false;
-    int fd = -1;
-    do {
-        unlink(tmpPath.UTF8String);
-        fd = open(tmpPath.UTF8String, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-        if (fd < 0) {
-            log_user("[PASSCODE] Could not create a temp file in %s (errno=%d).\n",
-                     dir.UTF8String, errno);
-            break;
-        }
-        if (!cy_match_protection_class(fd, cy_protection_class_of(targetPath.UTF8String), "PASSCODE")) break;
-
-        if (!pt_write_all(fd, data.bytes, data.length)) break;
-
-        struct stat tmpStat = {0};
-        bool identityMatches = (fstat(fd, &tmpStat) == 0) &&
-                               tmpStat.st_uid == finalUid &&
-                               tmpStat.st_gid == finalGid &&
-                               ((tmpStat.st_mode & 07777) == finalMode);
-
-        if (close(fd) != 0) {
-            printf("[PASSCODE] close temp failed errno=%d\n", errno);
-            fd = -1;
-            break;
-        }
-        fd = -1;
-
-        if (!identityMatches) {
-            if (vnode_apfs_chown(tmpPath.UTF8String, finalUid, finalGid) != 0) break;
-            if (vnode_apfs_chmod(tmpPath.UTF8String, S_IFREG | finalMode) != 0) break;
-        }
-
-        if (rename(tmpPath.UTF8String, targetPath.UTF8String) != 0) {
-            log_user("[PASSCODE] Could not move the new art into place for %s (errno=%d).\n",
-                     targetPath.lastPathComponent.UTF8String, errno);
-            break;
-        }
-
-        // No per-file success line: this module's printf is mirrored into the
-        // in-app log by LogTextView.h, so one line per keypad file (40+ of them)
-        // would bury the run summary.
-        ok = true;
-    } while (0);
-
-    if (fd >= 0) close(fd);
-    if (!ok) unlink(tmpPath.UTF8String);
+    if (!ok) {
+        log_user("[PASSCODE] direct in-place write failed for %s (errno=%d: %s).\n",
+                 targetPath.lastPathComponent.UTF8String,
+                 writeError, strerror(writeError));
+    }
     return ok;
 }
 
@@ -545,7 +542,7 @@ static bool pt_restore_directory_modes(NSMutableDictionary<NSString *, NSNumber 
             [restoredDirs addObject:dir];
             continue;
         }
-        (void)vnode_apfs_chmod(dir.UTF8String, desired);
+        (void)pt_chmod(dir.UTF8String, desired);
         memset(&st, 0, sizeof(st));
         if (stat(dir.UTF8String, &st) == 0 && S_ISDIR(st.st_mode) &&
             (st.st_mode & 07777) == (saved & 07777)) {
@@ -590,39 +587,22 @@ static void pt_set_originals_discarded(BOOL discarded)
 // /private/var read/write unlock the other file-editing tweaks use is enough.
 static bool pt_prepare_sandbox(void)
 {
-    if (check_sandbox_var_rw() == 0) {
-        printf("[PASSCODE] app sandbox already allows /private/var read/write\n");
-        return true;
+    if (file_access_applies()) {
+        NSString *message = nil;
+        if (file_access_ensure(&message) &&
+            file_access_ensure_path(@"/private/var/mobile/Library/Caches")) return true;
+        log_user("[PASSCODE] hotd0g file access failed: %s; trying Terminus.\n",
+                 (message ?: @"iOS refused access to the keypad folder.").UTF8String);
     }
 
-    if (krw_persistence_consume_launchd_root_file_token() &&
-        check_sandbox_var_rw() == 0) {
-        printf("[PASSCODE] sandbox ok via launchd root file token\n");
+    if (check_sandbox_var_rw() == 0) {
+        printf("[PASSCODE] app sandbox already allows /private/var read/write\n");
         return true;
     }
 
     if (patch_sandbox_ext() == 0 && check_sandbox_var_rw() == 0) {
         printf("[PASSCODE] sandbox ok via patch_sandbox_ext\n");
         return true;
-    }
-
-    static const char *donors[] = {
-        "cfprefsd",
-        "SpringBoard",
-        "backboardd",
-        "mobilephone",
-        "sysdiagnosed",
-        "softwareupdateservicesd",
-        "mobile_installation_proxy",
-        "installd",
-        NULL,
-    };
-
-    for (int i = 0; donors[i]; i++) {
-        if (borrow_sandbox_ext(donors[i]) == 0 && check_sandbox_var_rw() == 0) {
-            printf("[PASSCODE] sandbox ok via borrow_sandbox_ext(%s)\n", donors[i]);
-            return true;
-        }
     }
 
     printf("[PASSCODE] could not unlock /private/var rw access\n");
@@ -690,7 +670,7 @@ static void pt_repair_typeless_telephony_dirs(void)
         if ((st.st_mode & S_IFMT) != 0) continue;
         log_user("[PASSCODE] Repairing typeless keypad folder %s (mode=%o).\n",
                  path.UTF8String, (unsigned)st.st_mode);
-        (void)vnode_apfs_chmod(path.UTF8String, S_IFDIR | (st.st_mode & 07777));
+        (void)pt_chmod(path.UTF8String, S_IFDIR | (st.st_mode & 07777));
     }
 }
 
@@ -1525,7 +1505,7 @@ bool settings_passcode_apply_digits(NSDictionary<NSString *, NSData *> *digits)
         return false;
     }
 
-    if (!kexploit_krw_ready()) {
+    if (!file_access_applies() && !kernel_session_ready()) {
         pt_set_summary(@"Kernel primitives are not active.");
         log_user("[PASSCODE] Failed: kernel primitives are not active. Run the chain first.\n");
         return false;
@@ -1684,7 +1664,7 @@ bool settings_passcode_restore_originals(NSString *basePath)
     // Same as apply: work from the real keypad state, not from cache.
     settings_passcode_invalidate_caches();
 
-    if (!kexploit_krw_ready()) {
+    if (!file_access_applies() && !kernel_session_ready()) {
         pt_set_summary(@"Kernel primitives are not active.");
         log_user("[PASSCODE] Failed: kernel primitives are not active. Run the chain first.\n");
         return false;

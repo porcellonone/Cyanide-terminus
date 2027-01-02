@@ -22,8 +22,9 @@ typedef NS_ENUM(NSInteger, SettingsSection) {
     SectionNiceBarLite,
     SectionAxonLite,
     SectionPowercuff,
-    SectionDarkSwordTweaks,
+    SectionSpringBoardTweaks,
     SectionDragCoefficient,
+    SectionPageDots,
     SectionLayoutExtras,
     SectionNanoRegistry,
     SectionThemer,
@@ -37,26 +38,32 @@ typedef NS_ENUM(NSInteger, SettingsSection) {
     SectionRepoTweaks,
     SectionLockScreenDuration,
     SectionPasscodeTheme,
-    SectionFloatingDock,
     SectionSupervision,
     SectionCarPlay,
     SectionSwitcherAutoClose,
     SectionAutomationBanners,
+    SectionCallRecordingSound,
+    SectionHideHomeBar,
+    SectionParallax,
+    SectionAirDrop,
+    SectionLiquidGlass,
+    SectionCarrierAlias,
+    SectionCylinder,
+    SectionCircleIcons,
+    SectionFloatingDock,
+    SectionFoldFX,
+    SectionForce120,
+    SectionClearBackgrounds,
+    SectionDockBackground,
+    SectionIconLayoutBackup,
+    SectionLandscapeLock,
     SectionCount,
 };
 
 void settings_park_krw_filter_for_background(void);
 void settings_detach_krw_for_background(void);
-// True when the KRW primitive can be handed to launchd without anything in
-// the app immediately taking it back: no live tweak loop is running and no
-// applied tweak is holding the SpringBoard session open. Consulted by the
-// kexploit layer before it parks the primitive in launchd.
+// True once no live feature requires the application-owned session.
 BOOL settings_krw_idle_detach_allowed(void);
-// True when lazy reattach-from-launchd should be suppressed (app backgrounded /
-// screen off and no live tweak needs KRW). Stops the Process Viewer's in-flight
-// poll from thrashing detach/reattach right after a background detach.
-BOOL settings_krw_reattach_suppressed(void);
-void settings_reattach_krw_for_foreground(void);
 
 // File Browser listing options (both off by default; set from the browser's
 // options button).
@@ -66,33 +73,37 @@ extern NSString * const kSettingsFileBrowserShowInaccessible;
 // default; enabled from the browser's options menu.
 extern NSString * const kSettingsFileBrowserRootAccess;
 
-// Read-only root access for the File Browser, run inside launchd (pid 1).
+// YES when Root Access (read-only) can work: through launchd before iOS 27,
+// or locally with Terminus root sandbox tokens on supported Terminus targets.
+BOOL settings_root_browser_available(void);
+
+// Read-only root access for the File Browser, run inside launchd (pid 1) on
+// pre-27 systems, or locally after terminus_sbx_escape() on iOS 27 Terminus
+// targets (sandbox MAC lifted; Unix DAC still applies as user mobile).
 // Both return nil and set *errorOut (if given) on failure. Call off-main;
 // each may take a moment (it may warm a launchd session first).
 // *incompleteOut: the listing was cut short (entry cap or a readdir error);
 // the entries returned are a prefix, not the whole folder.
+// Opens root reading for the File Browser. Asks for a run only when this boot
+// has neither saved root access nor a kernel session. completion on main.
+void settings_ensure_root_browser_async(UIViewController *presenter, void (^completion)(BOOL ready));
 NSArray<NSDictionary *> *settings_root_list_directory(NSString *path, BOOL *incompleteOut, NSString **errorOut);
 NSData *settings_root_read_file(NSString *path, NSUInteger maxBytes, BOOL *truncatedOut, NSString **errorOut);
 // removexattr as root (through launchd); a missing attribute counts as removed.
 BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **errorOut);
-extern NSString * const kSettingsA18ExploitPath;
-extern NSString * const kSettingsA18Interleave;
-extern NSString * const kSettingsA18MemoryShaping;
-extern NSString * const kSettingsA18BoundedSearch;
 extern NSString * const kSettingsRemoteSettleMode;
 extern NSString * const kSettingsAutoRunKexploit;
-extern NSString * const kSettingsRunPatchSandboxExt;
 extern NSString * const kSettingsKeepAlive;
 
 extern NSString * const kSettingsSBCEnabled;
 extern NSString * const kSettingsSBCDockIcons;
 extern NSString * const kSettingsSBCCols;
 extern NSString * const kSettingsSBCRows;
+extern NSString * const kSettingsSBCLandscapeEnabled;
+extern NSString * const kSettingsSBCLandscapeCols;
+extern NSString * const kSettingsSBCLandscapeRows;
 extern NSString * const kSettingsSBCHideLabels;
 extern NSString * const kSettingsSBCDockLabels;
-extern NSString * const kSettingsSBCArrangePages;
-extern NSString * const kSettingsSBCFirstPageIcons;
-extern NSString * const kSettingsSBCOtherPageIcons;
 extern NSString * const kSettingsSBCAutoDockApp;
 extern NSString * const kSettingsSBCDockAppBundleID;
 
@@ -101,8 +112,15 @@ extern NSString * const kSettingsCarPlayWithoutSiriEnabled;
 extern NSString * const kSettingsPowercuffLevel;
 
 extern NSString * const kSettingsDSDisableAppLibrary;
+extern NSString * const kSettingsDSDisableTodayView;
+extern NSString * const kSettingsDSNoSpotlightReturn;
 extern NSString * const kSettingsDSDisableIconFlyIn;
 extern NSString * const kSettingsDSHideNewAppDots;
+extern NSString * const kSettingsDSHideDockBackground;
+extern NSString * const kSettingsDSDockColorOn;
+extern NSString * const kSettingsDSDockColor;
+extern NSString * const kSettingsDSHidePageDots;
+extern NSString * const kSettingsDSPageDotsSlider;
 extern NSString * const kSettingsDSZeroWakeAnimation;
 extern NSString * const kSettingsDSZeroBacklightFade;
 extern NSString * const kSettingsDSDoubleTapToLock;
@@ -121,6 +139,9 @@ extern NSString * const kSettingsLayoutDockExtraLeft;
 extern NSString * const kSettingsLayoutDockExtraRight;
 extern NSString * const kSettingsLayoutHomeScalePct;
 extern NSString * const kSettingsLayoutDockScalePct;
+extern NSString * const kSettingsLayoutBadgesFollow;
+extern NSString * const kSettingsLayoutHomeBadgePct;
+extern NSString * const kSettingsLayoutDockBadgePct;
 
 extern NSString * const kSettingsStatBarEnabled;
 extern NSString * const kSettingsStatBarCelsius;
@@ -132,6 +153,7 @@ extern NSString * const kSettingsStatBarRefreshRateSec;
 
 extern NSString * const kSettingsNSBarEnabled;
 extern NSString * const kSettingsNSBarPosition;
+extern NSString * const kSettingsNSBarTransparent;
 
 extern NSString * const kSettingsNiceBarLiteEnabled;
 
@@ -142,9 +164,38 @@ extern NSString * const kSettingsAppSwitcherGridEnabled;
 extern NSString * const kSettingsFloatingDockEnabled;
 extern NSString * const kSettingsLockedPreviewsEnabled;
 extern NSString * const kSettingsSwitcherAutoCloseEnabled;
+extern NSString * const kSettingsCarrierAliasEnabled;
+extern NSString * const kSettingsCarrierAliasRules;
+extern NSString * const kSettingsCylinderEnabled;
+extern NSString * const kSettingsCylinderEffect;
+extern NSString * const kSettingsFoldFXEnabled;
+extern NSString * const kSettingsFoldFXEffect;
+// iOS's own fold effect stays and both are seen; otherwise it is switched off.
+extern NSString * const kSettingsFoldFXKeepSystem;
+extern NSString * const kSettingsCircleIconsEnabled;
+extern NSString * const kSettingsCCTogglesEnabled;
+extern NSString * const kSettingsClearBackgroundsEnabled;
+extern NSString * const kSettingsClearBackgroundsFolders;
+extern NSString * const kSettingsClearBackgroundsOpenFolders;
+extern NSString * const kSettingsForce120Enabled;
+extern NSString * const kSettingsForce120Apps;
+extern NSString * const kSettingsForce120Home;
+extern NSString * const kSettingsDockRecentsCount;
+extern NSString * const kSettingsDockRecentsShowRecents;
+extern NSString * const kSettingsDockRecentsShowLibrary;
+extern NSString * const kSettingsFloatingDockDistance;
+extern NSString * const kSettingsIconLayoutBackupEnabled;
+extern NSString * const kSettingsCircleIconsRoundness;
+extern NSString * const kSettingsCircleIconsHome;
+extern NSString * const kSettingsCircleIconsDock;
+extern NSString * const kSettingsCircleIconsFolders;
+extern NSString * const kSettingsCircleIconsLibrary;
 extern NSString * const kSettingsSwitcherAutoCloseBundles;
 // Launch Options: Installer toggles apply at once when kernel access is saved.
 extern NSString * const kSettingsInstallRightAway;
+// Launch Options: after each apply run, set the default IPv4 TTL and IPv6
+// Hop Limit to 63 when the kernelcache identifies both globals. Off by default.
+extern NSString * const kSettingsHotspotTTL63Enabled;
 extern NSString * const kSettingsFastLockXLiteEnabled;
 
 extern NSString * const kSettingsGravityLiteEnabled;
@@ -196,6 +247,15 @@ extern NSString * const kSettingsActionsDidCompleteMessageKey;
 // Completion message of the main chain run when the exploit stage fails to
 // acquire KRW. The progress UI matches on this to offer its Run Again button.
 extern NSString * const kSettingsRunKRWFailedMessage;
+// Completion message when only a device restart helps. The progress UI matches
+// on this to offer its Restart button in place of Run Again.
+extern NSString * const kSettingsRunNeedsRestartMessage;
+// Completion message when KASLR found no unambiguous slide. The progress UI
+// shows the same Restart action, with the specific failure in the status text.
+extern NSString * const kSettingsRunKASLRFailedMessage;
+
+// Completion message when this process used its one SpringBoard session.
+extern NSString * const kSettingsRunNeedsReopenMessage;
 
 // Re-runs the chain in the same mode (full Apply vs pending-only) as the last
 // invocation. Used by the progress UI's Run Again button after a KRW failure.
@@ -208,14 +268,25 @@ BOOL settings_tweak_is_applied(NSString *key);
 // Not applied yet, or applied and queued again by the re-apply button.
 BOOL settings_tweak_needs_apply(NSString *key);
 void settings_mark_tweak_needs_apply(NSString *key);
+// Live tweaks that Cyanide is refreshing right now, each { key, name }, and the
+// switch-off for one of them: right away, without a run.
+NSArray<NSDictionary<NSString *, NSString *> *> *settings_running_live_tweaks(void);
+// The last one was turned off, and the connection to SpringBoard is closing.
+// Leaving Cyanide meanwhile can hang the device.
+BOOL settings_live_tweaks_disconnecting(void);
+void settings_turn_off_running_live_tweak(NSString *key);
 // SpringBoard Tools applied with the tweaks (Settings → Lara → SpringBoard
 // Tools → Apply with Tweaks). settings_sbtools_note: its screen applied the
 // look itself (YES) or it changed and is due again (NO).
 extern NSString * const kSettingsSBToolsWithTweaks;
 void settings_sbtools_note(BOOL applied);
-// Re-queue already-applied tweaks so they can be applied again without
-// relaunching Cyanide (relaunch-equivalent; clears only process-local applied
-// state). Fires PackageQueueDidChangeNotification so the queue/bar repopulate.
+// Queue one applied tweak again: its settings changed, or the user asked for it.
+// It stays applied. settings_unqueue_tweak_again takes it (nil: every one) out
+// of the queue without switching it off; the caller updates the queue.
+void settings_queue_tweak_again(NSString *key);
+void settings_unqueue_tweak_again(NSString *key);
+// The same for every applied tweak ("Re-apply All"). Both fire
+// PackageQueueDidChangeNotification so the queue/bar repopulate.
 void settings_requeue_applied_tweaks_for_reapply(void);
 // True only while tweaks are applied in the current session (queue emptied by an
 // in-session apply); false on a fresh relaunch where the queue already shows
@@ -226,9 +297,21 @@ void settings_register_defaults(void);
 BOOL settings_device_supported(void);
 // Why this device / iOS version isn't supported (for the unsupported screen).
 NSString *settings_unsupported_message(void);
-// The Process Viewer and File Browser screens, for pushing from elsewhere
-// (Home's quick tools).
+// YES when Cyanide 1.x, the separate release for older iOS, runs on this device.
+BOOL settings_legacy_release_supported(void);
+// What works on an iOS 27 beta; nil on every other version.
+NSString *settings_ios_beta_notice(void);
+// YES when support for this device may arrive in a later release (iOS 27).
+BOOL settings_unsupported_may_change(void);
+// The userspace Process Viewer and File Browser screens, for pushing from
+// elsewhere (Home's quick tools).
 UIViewController *settings_make_process_viewer(void);
+// The kernel-backed Process Viewer (arms KRW). Only for privileged actions
+// such as Force Quit.
+UIViewController *settings_make_kernel_process_viewer(void);
+// NO where the kernel-backed viewer can't be used (iOS 27, unverified MTE
+// devices). The userspace Process Viewer is safe there.
+BOOL settings_kernel_process_viewer_available(void);
 UIViewController *settings_make_file_browser(void);
 // A18 / A18 Pro / M4 family: the only devices with an A18 exploit path choice.
 BOOL settings_device_is_a18_family(void);
@@ -241,14 +324,9 @@ NSString *settings_themer_selected_theme_display_name(void);
 BOOL settings_snowboardlite_has_selected_theme(void);
 NSString *settings_snowboardlite_selected_theme_display_name(void);
 
-// Synchronously runs kexploit and writes/clears the NanoRegistry pairing-
-// compatibility override using the four numbers currently in NSUserDefaults
-// (kSettingsNanoMaxPairing, etc.). Returns YES on success.
-BOOL settings_apply_nano_registry_now(BOOL apply);
 BOOL settings_apply_call_recording_sound_disabled(BOOL disabled);
 BOOL settings_apply_hide_home_bar_hidden(BOOL hidden);
 BOOL settings_hide_home_bar_hidden(void);
-void settings_note_hide_home_bar_respring_pending(void);
 BOOL settings_hide_home_bar_respring_pending(void);
 void settings_present_hide_home_bar_respring_prompt(UIViewController *host);
 // "Respring?" with Later / Respring, doing the full pre-respring cleanup.
@@ -260,16 +338,26 @@ void settings_present_respring_prompt(UIViewController *host, NSString *title, N
 BOOL settings_apply_passcode_theme_now(BOOL apply);
 
 // Newest entry of the bundled changelog (keys "version", "date", "changes"),
-// or nil when the build carries none. The Home screen's What's New card.
+// or nil when the build carries none. For the What's New sheet.
 NSDictionary *settings_latest_changelog_entry(void);
 
+// The source reported when the values come from iOS's battery log.
+extern NSString * const kSettingsBatterySourceLog;
 void settings_run_actions(void);
 void settings_run_pending_actions(void);
+// Before a run the user started: if it includes Icon Layout Backup and there is
+// a saved layout from before, asks what to do with it, then calls `then`. A run
+// that wasn't asked about leaves the saved layout alone. Main thread.
+void settings_ask_icon_layout_then(NSSet<NSString *> *onlyKeys, void (^then)(void));
 // A pending-only run limited to these enabling keys: other enabled tweaks
 // are left alone even when they aren't marked applied in this session.
 void settings_run_pending_actions_for_keys(NSSet<NSString *> *keys);
 // YES while a chain/run (not an ordinary action) owns the actions lock.
 BOOL settings_run_in_flight(void);
+// YES while any action, run, or cleanup owns (or is waiting to own) the
+// actions lock. Tool screens use this to wait for a busy action to finish
+// before retrying a read, without trying to claim the lock themselves.
+BOOL settings_action_in_flight(void);
 // Before Cyanide switches itself to another app: waits for a live tweak's
 // RemoteCall to finish and stops new ones (the background gate), so none is
 // cut off half-way. Blocking; call off the main thread. Becoming active again
@@ -287,11 +375,11 @@ NSString * _Nullable settings_take_run_preflight_failure(void);
 void settings_destroy_springboard_remote_call(void);
 void settings_destroy_springboard_remote_call_sync(void);
 void settings_best_effort_termination_cleanup(const char *reason);
+void settings_application_will_resign_active(void);
 void settings_application_did_enter_background(void);
 void settings_application_will_enter_foreground(void);
 void settings_application_did_become_active(void);
-// File Browser: whether this process can read outside its sandbox, and lifting
-// it through SpringBoard if not (`completion` on the main queue).
+// File tools: whether this process can read outside its sandbox.
 BOOL settings_filesystem_access_available(void);
 // allowFullExploit: NO recovers a live or parked kernel session only; when a
 // full exploit run would be needed it fails with
@@ -304,6 +392,12 @@ extern NSString * const kSettingsLocationServicesLinksEnabled;
 extern NSString * const kSettingsPowerLinksEnabled;
 void settings_unlock_filesystem_async(BOOL allowFullExploit,
                                       void (^completion)(BOOL ok, NSString *message));
+// The File Browser's own unlock path: Terminus root tokens on iOS 27 (cached
+// tokens or a live/parked session), the SpringBoard sandbox extension before
+// that. It does not use hotd0g; the other tools keep
+// settings_unlock_filesystem_async.
+void settings_unlock_filesystem_with_root_tokens_async(BOOL allowFullExploit,
+                                                      void (^completion)(BOOL ok, NSString *message));
 // Runs the exploit on its own (no tweaks applied) with the log window shown;
 // a fresh run is confirmed first (it can reboot A18/M4). Completion is on the
 // main queue and is called with NO for cancellation, failure, or an unavailable
@@ -322,11 +416,27 @@ BOOL settings_tool_exploit_was_offered(UIViewController *tool);
 // only a manual run would help). completion(ok, message) on main.
 void settings_springboard_tool_async(const char *tag, BOOL (^work)(void),
                                      void (^completion)(BOOL ok, NSString *message));
+// From `work` above: lets SpringBoard's main run loop run between remote calls.
+// The Duo session holds SpringBoard's main thread, so anything SpringBoard has
+// to do itself (start an app) waits until then. Ends with `work`. Does nothing
+// where the session doesn't hold that thread (iPhone 11).
+void settings_springboard_tool_set_run_loop(BOOL running);
 void settings_tool_needs_exploit(UIViewController *tool, UITableView *tableView, NSString *toolName,
                                  void (^retry)(void));
-// File work outside the sandbox for a tool screen (no SpringBoard): kernel
-// access as for Supervision, then `work` off the main thread; it may set
-// *message. Same allowFullExploit rules; completion(ok, message) on main.
+// Explicit kernel-access gate for tools and one-shot tweaks (used on iOS 27).
+// Recovers live/parked access off the main thread WITHOUT a fresh chain; if
+// that fails, presents a "Run Terminus?" confirmation on `presenter` and only
+// runs the exploit inside the visible log window after the user taps Run.
+// completion(YES/NO) always arrives on the main queue.
+void settings_ensure_explicit_krw_async(UIViewController *presenter,
+                                        NSString *toolName,
+                                        void (^completion)(BOOL ready));
+// File work outside the sandbox for a tool screen (no SpringBoard): cached
+// root tokens/hotd0g first, then a live/parked kernel session, then `work` off
+// the main thread; it may set *message. Never starts a fresh chain on iOS 27.
+// Same allowFullExploit rules for older builds; completion(ok, message) on main.
+void settings_mobile_file_tool_async(const char *tag, BOOL (^work)(NSString **message),
+                                     void (^completion)(BOOL ok, NSString *message));
 void settings_kernel_file_tool_async(const char *tag, BOOL allowFullExploit,
                                      BOOL (^work)(NSString **message),
                                      void (^completion)(BOOL ok, NSString *message));
@@ -405,9 +515,6 @@ BOOL settings_switcher_removal_pending(void);
 NSInteger settings_location_services_take_origin(NSString **bundleID);
 
 @interface SettingsViewController : UITableViewController
-
-// Root mode: expands the What's New section and scrolls to it.
-- (void)showWhatsNew;
 
 // Detail-mode init: renders a single underlying section (one tweak bundle).
 // Pass underlyingSection == NSIntegerMax for root-mode (default storyboard path).

@@ -288,13 +288,8 @@ static uint64_t stagestrip_resolve_launch_addr(void)
 {
     if (gStripLaunchAddr) return gStripLaunchAddr;
 
-    uint64_t nameBuf = r_alloc_str("SBSLaunchApplicationWithIdentifier");
-    if (!nameBuf) return 0;
-    // RTLD_DEFAULT on darwin is (void *)-2. The remote dlsym call returns the
-    // function's loaded address in SpringBoard's address space.
-    uint64_t addr = r_dlsym_call(R_TIMEOUT, "dlsym",
-                                 (uint64_t)-2, nameBuf, 0, 0, 0, 0, 0, 0);
-    r_free(nameBuf);
+    // The function's loaded address in SpringBoard's address space.
+    uint64_t addr = r_symbol("SBSLaunchApplicationWithIdentifier", "com.apple.SpringBoardServices", false);
     if (!addr) {
         printf("[STAGE] resolve: SBSLaunchApplicationWithIdentifier not found\n");
         return 0;

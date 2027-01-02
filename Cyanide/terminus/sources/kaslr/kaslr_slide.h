@@ -2,6 +2,7 @@
 #define TERMINUS_KASLR_SLIDE_H
 
 #include <stdint.h>
+#include "kernel_layout.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -21,6 +22,7 @@ typedef struct {
     uint64_t slide;
     uint64_t staticKernelBase;
     uint64_t runtimeKernelBase;
+    KRWKernelLayout kernelLayout;
 } KSLideResult;
 
 // Recover the current boot's slide using the freed-page disclosure. The
@@ -34,6 +36,16 @@ KSLideStatus kslide_resolve(const char *kernelcachePath,
                             KSLideResult *result);
 
 const char *kslide_last_reason(void);
+// Cyanide addition: SHA-256 (64 hex chars) of the decoded kernel inside a
+// kernelcache file, matching kernel_sha256 in the profile JSONs.
+int kslide_kernelcache_sha256(const char *path, char out[65]);
+
+// Cyanide addition: verify a candidate kernelcache file against the running
+// kernel without touching loader globals or starting KASLR grooming.
+// Returns 1 if it is the running kernel (kern.uuid when readable, else exact
+// kern.version string in the decoded kernel), 0 if it is a different kernel,
+// and -1 if it cannot be decoded/parsed or identity cannot be read.
+int kslide_kernelcache_matches_running(const char *path);
 
 #ifdef __cplusplus
 }

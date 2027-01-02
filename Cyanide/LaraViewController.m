@@ -8,13 +8,18 @@
 //
 
 #import "LaraViewController.h"
+#import "ToolProgressViewController.h"
+#import "utils/file_access.h"
+#import "kexploit/terminus_sbx.h"
 #import "SettingsViewController.h"
+#import "Localization/CyanideLanguage.h"
 #import "tweaks/lara_tools.h"
 #import "tweaks/app_decrypt.h"
 #import "tweaks/sb_materials.h"
 #import "tweaks/font_overwrite.h"
 #import "FileBrowserViewController.h"
 #import "LogTextView.h"
+#import <CoreText/CoreText.h>
 #import <errno.h>
 #import <PhotosUI/PhotosUI.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
@@ -24,21 +29,21 @@ static NSString * const kLaraCredit = @"Ported from lara by rooootdev.";
 typedef struct { int mode; const char *title; } LaraHUDMode;
 static const LaraHUDMode kLaraHUDModes[] = {
     { -1, "Off" }, { 0, "Basic" }, { 1, "Backdrops" }, { 2, "Particles" }, { 3, "Full" },
-    { 5, "Power" }, { 7, "EDR" }, { 8, "Glitches" }, { 9, "GPU Time" }, { 10, "Memory Bandwidth" },
+    { 5, "Power Usage" }, { 7, "EDR" }, { 8, "Glitches" }, { 9, "GPU Time" }, { 10, "Memory Bandwidth" },
 };
 static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraHUDModes[0]);
 
-@interface LaraViewController () <PHPickerViewControllerDelegate, UIDocumentPickerDelegate>
+@interface LaraViewController () <PHPickerViewControllerDelegate, UIDocumentPickerDelegate, UISearchBarDelegate>
 @property (nonatomic) LaraTool tool;
 @property (nonatomic) BOOL busy;
-@property (nonatomic, copy) NSString *status;        // shown in the first footer
 @property (nonatomic) int hudMode;                   // -1 off, -2 unknown
 @property (nonatomic, strong) NSMutableDictionary<NSNumber *, NSNumber *> *prefStates;   // index -> 0/1
 @property (nonatomic, copy) NSArray<NSDictionary *> *jitApps;   // nil until listed (JIT / app limit / cards)
 @property (nonatomic, strong) NSDictionary *pickingCard;          // card whose image is being picked
-@property (nonatomic, strong) UIProgressView *progressBar;        // under the navigation bar while decrypting
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSDictionary *> *sbConfig;   // SpringBoard Tools choices
 @property (nonatomic, copy) NSArray<NSString *> *fonts;          // Font Overwrite: imported fonts
+@property (nonatomic, copy) NSString *decryptSearchText;
+@property (nonatomic, strong) UISearchBar *decryptSearchBar;
 @end
 
 @implementation LaraViewController
@@ -66,14 +71,60 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
     return self;
 }
 
+- (void)installDecryptSearchBar
+{
+    if (self.tool != LaraToolDecrypt || !self.isViewLoaded || !self.decryptSearchBar) return;
+
+    CGFloat width = CGRectGetWidth(self.tableView.bounds);
+    if (width <= 0) width = CGRectGetWidth(self.view.bounds);
+    if (width <= 0) return;
+
+    CGRect frame = self.decryptSearchBar.frame;
+    frame.size.width = width;
+    frame.size.height = 56;
+    self.decryptSearchBar.frame = frame;
+
+    // UITableView can discard/re-layout its tableHeaderView during the initial
+    // async app-list reload. Reattach it whenever the view is laid out or the
+    // list is refreshed, rather than relying on the first assignment alone.
+    if (self.tableView.tableHeaderView != self.decryptSearchBar) {
+        self.tableView.tableHeaderView = self.decryptSearchBar;
+    } else {
+        self.tableView.tableHeaderView.frame = frame;
+    }
+}
+
+- (void)viewDidLayoutSubviews
+{
+    [super viewDidLayoutSubviews];
+    [self installDecryptSearchBar];
+}
+
+- (void)viewWillAppear:(BOOL)animated
+{
+    [super viewWillAppear:animated];
+    [self installDecryptSearchBar];
+}
+
 - (void)viewDidLoad
 {
     [super viewDidLoad];
-    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
     if (self.tool == LaraToolPerformanceHUD || self.tool == LaraToolHiddenSettings) [self readState];
+    if (self.tool == LaraToolFonts) self.fonts = fontow_imported_fonts();
+    if (self.tool == LaraToolDecrypt) {
+        self.decryptSearchText = @"";
+        self.decryptSearchBar = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 0, CGRectGetWidth(self.tableView.bounds), 56)];
+        self.decryptSearchBar.placeholder = @"Search apps";
+        self.decryptSearchBar.delegate = self;
+        self.decryptSearchBar.autocapitalizationType = UITextAutocapitalizationTypeNone;
+        self.decryptSearchBar.autocorrectionType = UITextAutocorrectionTypeNo;
+        self.decryptSearchBar.searchBarStyle = UISearchBarStyleMinimal;
+        [self installDecryptSearchBar];
+    }
+    // Install the header before starting the asynchronous listing. The first
+    // reload can happen immediately and must not race the search-bar setup.
     if (self.tool == LaraToolJIT || self.tool == LaraToolAppLimit || self.tool == LaraToolCards ||
         self.tool == LaraToolDecrypt) [self listJITApps];
-    if (self.tool == LaraToolFonts) self.fonts = fontow_imported_fonts();
 }
 
 #pragma mark Font Overwrite
@@ -106,7 +157,7 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
     NSString *error = nil;
     for (NSURL *url in urls) fontow_import(url, &error);
     self.fonts = fontow_imported_fonts();
-    self.status = error;
+    self.problem = error;
     [self.tableView reloadData];
 }
 
@@ -121,7 +172,7 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
     for (FontOWTarget t = 0; t < FontOWTargetCount; t++) {
         unsigned long long max = fontow_target_size(t);
         if (!max) continue;
-        NSString *title = [NSString stringWithFormat:@"%@ (up to %@)", fontow_target_title(t),
+        NSString *title = [NSString stringWithFormat:CyanideLocalized(@"%@ (up to %@)"), CyanideLocalized(fontow_target_title(t)),
                            [NSByteCountFormatter stringFromByteCount:(long long)max countStyle:NSByteCountFormatterCountStyleFile]];
         UIAlertAction *a = [UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
             [weakSelf fontsRun:YES target:t font:fontPath];
@@ -136,21 +187,77 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
     [self presentViewController:sheet animated:YES completion:nil];
 }
 
+// "Aa" in the font itself, so the sheet shows what is being written.
+- (UIImage *)fontsIconFor:(NSString *)path
+{
+    UIFont *font = nil;
+    NSArray *found = path ? CFBridgingRelease(CTFontManagerCreateFontDescriptorsFromURL((__bridge CFURLRef)[NSURL fileURLWithPath:path])) : nil;
+    if (found.count) font = CFBridgingRelease(CTFontCreateWithFontDescriptor((__bridge CTFontDescriptorRef)found.firstObject, 26, NULL));
+    NSDictionary *look = @{ NSFontAttributeName: font ?: [UIFont systemFontOfSize:26 weight:UIFontWeightSemibold],
+                            NSForegroundColorAttributeName: UIColor.whiteColor };
+    CGSize size = [@"Aa" sizeWithAttributes:look];
+    return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(52, 52)] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        [UIColor.systemIndigoColor setFill];
+        [context fillRect:CGRectMake(0, 0, 52, 52)];
+        [@"Aa" drawAtPoint:CGPointMake((52 - size.width) / 2, (52 - size.height) / 2) withAttributes:look];
+    }];
+}
+
 - (void)fontsRun:(BOOL)apply target:(FontOWTarget)target font:(NSString *)fontPath
 {
-    __block NSString *outcome = nil;
+    if (self.busy) return;
     __weak typeof(self) weakSelf = self;
-    [self runNamed:apply ? @"Replacing the font" : @"Restoring the font"
-              work:^BOOL{ return apply ? fontow_apply(target, fontPath, &outcome) : fontow_restore(target, &outcome); }
-              done:^(BOOL ok) {
+    void (^askForAccess)(void) = ^{
         typeof(self) me = weakSelf;
         if (!me) return;
-        me.status = outcome ?: (ok ? nil : @"It didn't work. Check the log.");
-        if (ok && me.view.window)
-            settings_present_respring_prompt(me, @"Respring Now?",
-                [NSString stringWithFormat:@"SpringBoard loads the %@ again after a respring. If it keeps crashing afterwards, force-restart the device: the original font comes back.",
-                 fontow_target_title(target).lowercaseString]);
-    }];
+        me.problem = kSettingsNoKernelAccessHint;
+        [me.tableView reloadData];
+        settings_tool_needs_exploit(me, me.tableView, @"Font Overwrite", ^{ [weakSelf fontsRun:apply target:target font:fontPath]; });
+    };
+    // Ask before the progress sheet comes up, not on top of it.
+    if (file_access_applies() && !settings_kernel_access_available()) { askForAccess(); return; }
+    self.busy = YES;
+    self.status = apply ? @"Replacing the font…" : @"Restoring the font…";
+    [self.tableView reloadData];
+    NSString *name = CyanideLocalized(fontow_target_title(target));
+    ToolProgressViewController *sheet = [[ToolProgressViewController alloc]
+        initWithTitle:[NSString stringWithFormat:CyanideLocalized(apply ? @"Replacing: %@" : @"Restoring: %@"), name]
+                 icon:[self fontsIconFor:fontPath]
+                steps:@[ @"Connect to the Home Screen", apply ? @"Prepare the font" : @"Read the original font",
+                         @"Write and check the font", @"Disconnect from the Home Screen" ]
+         measuredFrom:NSNotFound detail:@"This can take up to 20 seconds."];
+    [self presentViewController:sheet animated:YES completion:nil];
+    void (^progress)(FontOWPhase, NSString *) = ^(FontOWPhase phase, NSString *detail) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [sheet showStep:phase detail:detail fraction:0]; });
+    };
+    __block NSString *outcome = nil;
+    settings_springboard_tool_async("Font Overwrite", ^BOOL{
+        return apply ? fontow_apply(target, fontPath, progress, &outcome) : fontow_restore(target, progress, &outcome);
+    }, ^(BOOL ok, NSString *message) {
+        typeof(self) me = weakSelf;
+        me.busy = NO;
+        if ([message isEqualToString:kSettingsFullExploitRequiredMessage]) {
+            [sheet dismissViewControllerAnimated:YES completion:askForAccess];
+            return;
+        }
+        NSString *text = outcome ?: (ok ? nil : message ?: @"It didn't work. Check the log.");
+        if (ok) me.status = text;
+        else me.problem = text;
+        [me.tableView reloadData];
+        if (!ok) {
+            [sheet failWithTitle:apply ? @"The Font Wasn't Replaced" : @"The Font Wasn't Restored" message:text];
+            return;
+        }
+        [sheet finishWithTitle:apply ? @"Font Replaced" : @"Original Font Restored" message:text actionTitle:@"Respring…" closeTitle:@"Later"
+                        action:^(UIViewController *presenter, UIView *source) {
+            [presenter dismissViewControllerAnimated:YES completion:^{
+                if (!weakSelf) return;
+                settings_present_respring_prompt(weakSelf, @"Respring Now?",
+                    [NSString stringWithFormat:CyanideLocalized(@"SpringBoard loads the %@ again after a respring. If it keeps crashing afterwards, force-restart the device: the original font comes back."),
+                     name.lowercaseString]);
+            }];
+        }];
+    });
 }
 
 // Apps signed with get-task-allow; needs the filesystem sandbox lifted.
@@ -161,37 +268,142 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
     self.status = @"Looking for apps…";
     [self.tableView reloadData];
     __weak typeof(self) weakSelf = self;
+    if ((self.tool == LaraToolAppLimit || self.tool == LaraToolJIT ||
+         self.tool == LaraToolDecrypt) && file_access_applies()) {
+        // App bundles live under /var/containers/Bundle/Application, outside
+        // hotd0g's mobile-folder roots. Terminus root tokens lift the sandbox
+        // for the listing (and for mark removal in settings_root_remove_xattr).
+        // The same is true for App Decrypt: it reads App Store bundles there.
+        BOOL isLimit = (self.tool == LaraToolAppLimit);
+        BOOL isDecrypt = (self.tool == LaraToolDecrypt);
+        const char *tag = isDecrypt ? "Decrypt" : isLimit ? "AppLimit" : "JIT";
+        NSString *toolName = isDecrypt ? @"App Decrypt" : isLimit ? @"3-App Limit" : @"JIT Enabler";
+        settings_kernel_file_tool_async(tag, NO, ^BOOL(NSString **message) {
+            NSString *sbxErr = nil;
+            if (!terminus_sbx_escape(&sbxErr)) {
+                log_user("[LARA] %s root sandbox tokens failed: %s\n",
+                         toolName.UTF8String, (sbxErr ?: @"unknown").UTF8String);
+                if (message) *message = sbxErr ?: @"Root sandbox access failed.";
+                return NO;
+            }
+            NSString *listErr = nil;
+            NSArray *apps = isDecrypt ? app_decrypt_store_apps()
+                          : isLimit ? lara_sideloaded_apps(&listErr)
+                          : lara_jit_candidate_apps();
+            if (!apps) {
+                log_user("[LARA] %s listing failed: %s\n",
+                         toolName.UTF8String, (listErr ?: @"unknown").UTF8String);
+                if (message) *message = listErr ?: @"The app list could not be read.";
+                return NO;
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                typeof(self) me = weakSelf;
+                if (!me) return;
+                me.jitApps = apps;
+                [me.tableView reloadData];
+                [me installDecryptSearchBar];
+            });
+            return YES;
+        }, ^(BOOL ok, NSString *message) {
+            typeof(self) me = weakSelf;
+            if (!me) return;
+            me.busy = NO;
+            if ([message isEqualToString:kSettingsFullExploitRequiredMessage]) {
+                me.problem = kSettingsNoKernelAccessHint;
+                [me.tableView reloadData];
+                settings_tool_needs_exploit(me, me.tableView, toolName, ^{ [weakSelf listJITApps]; });
+                return;
+            }
+            NSString *emptyMsg = isDecrypt
+                ? @"No App Store apps found."
+                : isLimit ? @"No sideloaded apps found."
+                : @"No app here can get JIT. It only works for apps installed with a development profile (get-task-allow), e.g. sideloaded with a developer certificate.";
+            [me listedWithStatus:me.jitApps.count ? nil : emptyMsg
+                         problem:ok ? nil : (message ?: @"The app list could not be read.")];
+            [me.tableView reloadData];
+            [me installDecryptSearchBar];
+        });
+        return;
+    }
+    if (self.tool == LaraToolCards && file_access_applies()) {
+        // Wallet cards only need their own folder. The shared hotd0g unlock
+        // requires both Library and Containers/Data/Application, so a partial
+        // grant used to fail here even when Cards itself was reachable.
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            NSString *error = nil;
+            BOOL opened = file_access_ensure_path(@"/private/var/mobile/Library/Passes/Cards");
+            if (!opened) {
+                NSString *sbxErr = nil;
+                opened = terminus_sbx_escape(&sbxErr);
+                if (!opened)
+                    error = [NSString stringWithFormat:CyanideLocalized(@"Could not open Wallet cards: %@"),
+                             CyanideLocalized(sbxErr ?: @"file access was denied.")];
+            }
+            NSString *listErr = nil;
+            NSArray *cards = opened ? lara_wallet_cards(&listErr) : nil;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                typeof(self) me = weakSelf;
+                if (!me) return;
+                me.busy = NO;
+                me.jitApps = cards ?: @[];
+                if (!opened && !terminus_sbx_is_escaped()) {
+                    // Hotd0g failed and no Terminus session is live: offer a
+                    // run as the last resort, then retry with its root tokens.
+                    me.problem = kSettingsNoKernelAccessHint;
+                    [me.tableView reloadData];
+                    settings_tool_needs_exploit(me, me.tableView, @"Wallet Card Art", ^{
+                        [weakSelf listJITApps];
+                    });
+                    return;
+                }
+                [me listedWithStatus:cards.count ? nil : @"No cards found in Wallet."
+                             problem:cards ? nil : (listErr ?: error ?: @"Could not read Wallet cards.")];
+                [me.tableView reloadData];
+            });
+        });
+        return;
+    }
     settings_unlock_filesystem_async(NO, ^(BOOL ok, NSString *message) {
         typeof(self) me = weakSelf;
         if (!me) return;
         if (!ok) {
             me.busy = NO;
             BOOL needsRun = [message isEqualToString:kSettingsFullExploitRequiredMessage];
-            me.status = needsRun ? kSettingsNoKernelAccessHint : (message ?: @"Filesystem access is not available.");
+            me.problem = needsRun ? kSettingsNoKernelAccessHint : (message ?: @"Filesystem access is not available.");
             [me.tableView reloadData];
             if (needsRun) settings_tool_needs_exploit(me, me.tableView, @"JIT Enabler", ^{ [weakSelf listJITApps]; });
             return;
         }
         BOOL limit = me.tool == LaraToolAppLimit, cards = me.tool == LaraToolCards, decrypt = me.tool == LaraToolDecrypt;
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-            NSArray *apps = decrypt ? app_decrypt_store_apps() : cards ? lara_wallet_cards()
-                          : limit ? lara_sideloaded_apps() : lara_jit_candidate_apps();
+            __block NSString *listErr = nil;
+            NSArray *apps = decrypt ? app_decrypt_store_apps()
+                          : cards ? lara_wallet_cards(&listErr)
+                          : limit ? lara_sideloaded_apps(&listErr)
+                          : lara_jit_candidate_apps();
             dispatch_async(dispatch_get_main_queue(), ^{
                 typeof(self) me2 = weakSelf;
                 if (!me2) return;
                 me2.busy = NO;
                 me2.jitApps = apps;
-                // Keep a result message set while the list reloaded.
-                BOOL placeholder = [me2.status isEqualToString:@"Looking for apps…"];
-                me2.status = apps.count ? (placeholder ? nil : me2.status)
-                    : decrypt ? @"No App Store apps found."
-                    : cards ? @"No cards found in Wallet."
-                    : limit ? @"No sideloaded apps found."
-                    : @"No app here can get JIT. It only works for apps installed with a development profile (get-task-allow), e.g. sideloaded with a developer certificate.";
+                [me2 listedWithStatus:apps.count ? nil
+                        : decrypt ? @"No App Store apps found."
+                        : cards ? @"No cards found in Wallet."
+                        : limit ? @"No sideloaded apps found."
+                        : @"No app here can get JIT. It only works for apps installed with a development profile (get-task-allow), e.g. sideloaded with a developer certificate."
+                              problem:apps ? nil : (listErr ?: @"The list could not be read.")];
                 [me2.tableView reloadData];
+                [me2 installDecryptSearchBar];
             });
         });
     });
+}
+
+// The end of listJITApps. A result set while the list was read again stays.
+- (void)listedWithStatus:(NSString *)status problem:(NSString *)problem
+{
+    if (problem) self.problem = problem;
+    else if (status || [self.status isEqualToString:@"Looking for apps…"]) self.status = status;
 }
 
 #pragma mark Running
@@ -210,14 +422,14 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
         if (!me) return;
         me.busy = NO;
         if ([message isEqualToString:kSettingsFullExploitRequiredMessage]) {
-            me.status = kSettingsNoKernelAccessHint;
+            me.problem = kSettingsNoKernelAccessHint;
             [me.tableView reloadData];
             settings_tool_needs_exploit(me, me.tableView, @"Lara", ^{
                 [weakSelf runNamed:name work:work done:done];
             });
             return;
         }
-        me.status = ok ? nil : (message ?: @"It didn't work. Check the log.");
+        me.problem = ok ? nil : (message ?: @"It didn't work. Check the log.");
         if (done) done(ok);
         [me.tableView reloadData];
     });
@@ -243,6 +455,30 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
         }
         return YES;
     } done:^(BOOL ok) { [weakSelf.prefStates setDictionary:states]; }];
+}
+
+#pragma mark App Decrypt Search
+
+- (NSArray<NSDictionary *> *)filteredDecryptApps
+{
+    NSString *query = [self.decryptSearchText stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (!query.length) return self.jitApps ?: @[];
+    NSPredicate *match = [NSPredicate predicateWithBlock:^BOOL(NSDictionary *app, NSDictionary *bindings) {
+        NSString *haystack = [[NSString stringWithFormat:@"%@ %@ %@", app[@"name"] ?: @"", app[@"bundleID"] ?: @"", app[@"version"] ?: @""] lowercaseString];
+        return [haystack containsString:query.lowercaseString];
+    }];
+    return [(self.jitApps ?: @[]) filteredArrayUsingPredicate:match];
+}
+
+- (void)searchBar:(UISearchBar *)searchBar textDidChange:(NSString *)searchText
+{
+    self.decryptSearchText = searchText ?: @"";
+    [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:1] withRowAnimation:UITableViewRowAnimationNone];
+}
+
+- (void)searchBarSearchButtonClicked:(UISearchBar *)searchBar
+{
+    [searchBar resignFirstResponder];
 }
 
 #pragma mark Table
@@ -354,8 +590,8 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
     __weak typeof(self) weakSelf = self;
     [self runNamed:@"Applying" work:^BOOL{ return sbmat_apply_in_session(config, &why); }
               done:^(BOOL ok) {
-        weakSelf.status = ok ? @"Applied. Open a folder, Control Center or the app switcher to see the rest."
-                             : (why ?: @"It didn't work. Check the log.");
+        if (ok) weakSelf.status = @"Applied. Open a folder, Control Center or the app switcher to see the rest.";
+        else weakSelf.problem = why ?: @"It didn't work. Check the log.";
         if (ok) settings_sbtools_note(YES);
     }];
 }
@@ -370,7 +606,7 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section
 {
     if (self.tool == LaraToolAppLimit) return section == 0 ? (self.jitApps ? 1 : 0) : (NSInteger)self.jitApps.count;
-    if (self.tool == LaraToolDecrypt) return section == 0 ? 1 : (NSInteger)self.jitApps.count;
+    if (self.tool == LaraToolDecrypt) return section == 0 ? 1 : (NSInteger)[self filteredDecryptApps].count;
     switch (self.tool) {
         case LaraToolPerformanceHUD: return kLaraHUDModeCount;
         case LaraToolDebugOverlay:
@@ -396,14 +632,14 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section
 {
-    if (self.tool == LaraToolFonts) return section == 0 ? @"Your Fonts" : @"System Fonts";
+    if (self.tool == LaraToolFonts) return CyanideLocalized(section == 0 ? @"Your Fonts" : @"System Fonts");
     if (self.tool == LaraToolSpringBoard) {
         const SBMatItem *item = [self sbItemForSection:section];
-        return item ? @(item->title) : nil;
+        return item ? CyanideLocalized(@(item->title)) : nil;
     }
     if (section != 1 || !self.jitApps.count) return nil;
-    if (self.tool == LaraToolAppLimit) return @"Sideloaded Apps";
-    if (self.tool == LaraToolDecrypt) return @"App Store Apps";
+    if (self.tool == LaraToolAppLimit) return CyanideLocalized(@"Sideloaded Apps");
+    if (self.tool == LaraToolDecrypt) return CyanideLocalized(@"App Store Apps");
     return nil;
 }
 
@@ -444,9 +680,9 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
             break;
     }
     NSMutableArray *parts = [NSMutableArray array];
-    if (self.status) [parts addObject:self.status];
-    [parts addObject:about];
-    [parts addObject:kLaraCredit];
+    if (self.status) [parts addObject:CyanideLocalized(self.status)];
+    [parts addObject:CyanideLocalized(about)];
+    [parts addObject:CyanideLocalized(kLaraCredit)];
     return [parts componentsJoinedByString:@"\n\n"];
 }
 
@@ -459,21 +695,21 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
     switch (self.tool) {
         case LaraToolPerformanceHUD: {
             LaraHUDMode m = kLaraHUDModes[indexPath.row];
-            c.text = [NSString stringWithUTF8String:m.title];
+            c.text = CyanideLocalized([NSString stringWithUTF8String:m.title]);
             if (m.mode == self.hudMode) cell.accessoryType = UITableViewCellAccessoryCheckmark;
             break;
         }
         case LaraToolDebugOverlay:
-            c.text = @"Enable Debug Overlay";
+            c.text = CyanideLocalized(@"Enable Debug Overlay");
             c.textProperties.color = self.busy ? UIColor.secondaryLabelColor : UIColor.systemBlueColor;
             break;
         case LaraToolUpsideDown:
-            c.text = @"Enable Upside Down";
+            c.text = CyanideLocalized(@"Enable Upside Down");
             c.textProperties.color = self.busy ? UIColor.secondaryLabelColor : UIColor.systemBlueColor;
             break;
         case LaraToolFonts: {
             if (indexPath.section == 0 && indexPath.row == (NSInteger)self.fonts.count) {
-                c.text = @"Import Font…";
+                c.text = CyanideLocalized(@"Import Font…");
                 c.image = [UIImage systemImageNamed:@"plus.circle.fill"];
                 c.textProperties.color = self.busy ? UIColor.secondaryLabelColor : UIColor.systemBlueColor;
                 break;
@@ -491,17 +727,17 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
             }
             FontOWTarget t = (FontOWTarget)indexPath.row;
             bool replaced = fontow_is_replaced(t);
-            c.text = fontow_target_title(t);
-            c.secondaryText = !fontow_target_size(t) ? @"Not on this iOS version"
-                            : replaced ? @"Replaced — tap to restore the original" : @"Original";
+            c.text = CyanideLocalized(fontow_target_title(t));
+            c.secondaryText = CyanideLocalized(!fontow_target_size(t) ? @"Not on this iOS version"
+                            : replaced ? @"Replaced — tap to restore the original" : @"Original");
             c.secondaryTextProperties.color = replaced ? UIColor.systemOrangeColor : UIColor.secondaryLabelColor;
             if (!replaced) cell.selectionStyle = UITableViewCellSelectionStyleNone;
             break;
         }
         case LaraToolSpringBoard: {
             if (indexPath.section == 0 && indexPath.row == 2) {
-                c.text = @"Apply with Tweaks";
-                c.secondaryText = @"Applies this look in every Apply Tweaks run too, e.g. after a respring.";
+                c.text = CyanideLocalized(@"Apply with Tweaks");
+                c.secondaryText = CyanideLocalized(@"Applies this look in every Apply Tweaks run too, e.g. after a respring.");
                 c.secondaryTextProperties.color = UIColor.secondaryLabelColor;
                 UISwitch *sw = [UISwitch new];
                 sw.on = [NSUserDefaults.standardUserDefaults boolForKey:kSettingsSBToolsWithTweaks];
@@ -511,7 +747,7 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
                 break;
             }
             if (indexPath.section == 0) {
-                c.text = indexPath.row == 0 ? @"Apply" : @"Reset All";
+                c.text = CyanideLocalized(indexPath.row == 0 ? @"Apply" : @"Reset All");
                 c.textProperties.color = self.busy ? UIColor.secondaryLabelColor
                                        : indexPath.row == 0 ? UIColor.systemBlueColor : UIColor.systemRedColor;
                 break;
@@ -538,7 +774,7 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
                 return cell;
             }
             if (indexPath.row == 1) {
-                c.text = @"Tint";
+                c.text = CyanideLocalized(@"Tint");
                 UIColorWell *well = [UIColorWell new];
                 well.supportsAlpha = YES;
                 well.selectedColor = [self sbColorFor:item];
@@ -547,7 +783,7 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
                 [well sizeToFit];
                 cell.accessoryView = well;
             } else {
-                c.text = @"Blur";
+                c.text = CyanideLocalized(@"Blur");
                 c.secondaryText = [NSString stringWithFormat:@"%.0f", [self sbBlurFor:item]];
                 c.secondaryTextProperties.color = UIColor.secondaryLabelColor;
                 UISlider *slider = [[UISlider alloc] initWithFrame:CGRectMake(0, 0, 180, 30)];
@@ -562,8 +798,8 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
         }
         case LaraToolHiddenSettings: {
             const LaraPrefToggle *t = &lara_pref_toggles()[indexPath.row];
-            c.text = [NSString stringWithUTF8String:t->title];
-            c.secondaryText = [NSString stringWithUTF8String:t->detail];
+            c.text = CyanideLocalized([NSString stringWithUTF8String:t->title]);
+            c.secondaryText = CyanideLocalized([NSString stringWithUTF8String:t->detail]);
             c.secondaryTextProperties.color = UIColor.secondaryLabelColor;
             UISwitch *sw = [UISwitch new];
             NSNumber *state = self.prefStates[@(indexPath.row)];
@@ -580,15 +816,15 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
                 NSUInteger n = 0;
                 for (NSString *f in [NSFileManager.defaultManager contentsOfDirectoryAtPath:app_decrypt_output_dir() error:nil])
                     if ([f.pathExtension isEqualToString:@"ipa"]) n++;
-                c.text = @"Decrypted IPAs";
-                c.secondaryText = n ? [NSString stringWithFormat:@"%lu IPA%@ — open to share or delete", (unsigned long)n, n == 1 ? @"" : @"s"]
-                                    : @"None yet";
+                c.text = CyanideLocalized(@"Decrypted IPAs");
+                c.secondaryText = CyanideLocalized(n ? [NSString stringWithFormat:@"%lu IPA%@ — open to share or delete", (unsigned long)n, n == 1 ? @"" : @"s"]
+                                    : @"None yet");
                 c.secondaryTextProperties.color = UIColor.secondaryLabelColor;
                 c.image = [UIImage systemImageNamed:@"shippingbox.fill"];
                 cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
                 break;
             }
-            NSDictionary *app = self.jitApps[indexPath.row];
+            NSDictionary *app = [self filteredDecryptApps][indexPath.row];
             c.text = app[@"name"];
             c.secondaryText = [NSString stringWithFormat:@"%@ · %@", app[@"bundleID"], app[@"version"]];
             c.secondaryTextProperties.color = UIColor.secondaryLabelColor;
@@ -600,7 +836,7 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
         case LaraToolCards: {
             NSDictionary *card = self.jitApps[indexPath.row];
             c.text = card[@"name"];
-            c.secondaryText = [card[@"hasBackup"] boolValue] ? @"Custom image — tap to change or restore" : @"Original image";
+            c.secondaryText = CyanideLocalized([card[@"hasBackup"] boolValue] ? @"Custom image — tap to change or restore" : @"Original image");
             c.secondaryTextProperties.color = UIColor.secondaryLabelColor;
             c.image = card[@"preview"] ?: [UIImage systemImageNamed:@"creditcard"];
             c.imageProperties.maximumSize = CGSizeMake(64, 41);
@@ -610,15 +846,15 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
         case LaraToolAppLimit: {
             if (indexPath.section == 0) {
                 NSUInteger marked = [self markedAppCount];
-                c.text = marked ? [NSString stringWithFormat:@"Remove Limit Marks (%lu)", (unsigned long)marked]
-                                : @"No App Counts Toward the Limit";
+                c.text = CyanideLocalized(marked ? [NSString stringWithFormat:@"Remove Limit Marks (%lu)", (unsigned long)marked]
+                                : @"No App Counts Toward the Limit");
                 c.textProperties.color = (marked && !self.busy) ? UIColor.systemBlueColor : UIColor.secondaryLabelColor;
                 break;
             }
             NSDictionary *app = self.jitApps[indexPath.row];
             int marked = [app[@"marked"] intValue];
             c.text = app[@"name"];
-            c.secondaryText = marked == 1 ? @"Counts toward the limit" : marked == 0 ? @"Not counted" : @"Unknown";
+            c.secondaryText = CyanideLocalized(marked == 1 ? @"Counts toward the limit" : marked == 0 ? @"Not counted" : @"Unknown");
             c.secondaryTextProperties.color = marked == 1 ? UIColor.systemOrangeColor : UIColor.secondaryLabelColor;
             c.image = app[@"icon"] ?: [UIImage systemImageNamed:@"app.dashed"];
             c.imageProperties.maximumSize = CGSizeMake(36, 36);
@@ -694,7 +930,7 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
                 [self.navigationController pushViewController:[[FileBrowserViewController alloc] initWithPath:app_decrypt_output_dir()]
                                                      animated:YES];
             } else {
-                [self confirmDecrypt:self.jitApps[indexPath.row]];
+                [self confirmDecrypt:[self filteredDecryptApps][indexPath.row]];
             }
             break;
         case LaraToolJIT: {
@@ -704,8 +940,8 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
             [self runNamed:[NSString stringWithFormat:@"Opening %@ with JIT", name]
                       work:^BOOL{ err = lara_jit_enable_in_session(bid); return err == 0; }
                       done:^(BOOL ok) {
-                weakSelf.status = ok ? [NSString stringWithFormat:@"JIT is on for %@ until it quits.", name]
-                    : err == ESRCH ? [NSString stringWithFormat:@"%@ didn't start. Open it once, then try again.", name]
+                if (ok) weakSelf.status = [NSString stringWithFormat:@"JIT is on for %@ until it quits.", name];
+                else weakSelf.problem = err == ESRCH ? [NSString stringWithFormat:@"%@ didn't start. Open it once, then try again.", name]
                     : err == EPERM ? [NSString stringWithFormat:@"iOS refused to attach to %@. It needs a development profile (get-task-allow).", name]
                     : [NSString stringWithFormat:@"JIT couldn't be enabled for %@ (error %d). Check the log.", name, err];
             }];
@@ -768,31 +1004,39 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
 - (void)decrypt:(NSDictionary *)app customBundleID:(NSString *)customBundleID
 {
     if (self.busy) return;
+    __weak typeof(self) weakSelf = self;
+    void (^askForAccess)(void) = ^{
+        typeof(self) me = weakSelf;
+        if (!me) return;
+        me.problem = kSettingsNoKernelAccessHint;
+        [me.tableView reloadData];
+        settings_tool_needs_exploit(me, me.tableView, @"App Decrypt", ^{ [weakSelf decrypt:app customBundleID:customBundleID]; });
+    };
+    // Ask before the progress sheet comes up, not on top of it.
+    if (file_access_applies() && !settings_kernel_access_available()) { askForAccess(); return; }
     self.busy = YES;
     self.status = [NSString stringWithFormat:@"Decrypting %@…", app[@"name"]];
-    // Show the progress where it's visible (the footer is below the list).
-    self.navigationItem.prompt = self.status;
-    [self showProgressBar];
     [self.tableView reloadData];
+    ToolProgressViewController *sheet = [[ToolProgressViewController alloc]
+        initWithTitle:[NSString stringWithFormat:@"Decrypting %@", app[@"name"]] icon:app[@"icon"]
+                steps:@[ @"Connect to the Home Screen", @"Start the app", @"Decrypt the code", @"Build the IPA", @"Disconnect from the Home Screen" ]
+         measuredFrom:AppDecryptPhaseDecrypt detail:@"This takes about 10 seconds."];
+    [self presentViewController:sheet animated:YES completion:nil];
     // A large app takes a while: keep going for a bit if Cyanide is backgrounded.
     __block UIBackgroundTaskIdentifier bg = [UIApplication.sharedApplication beginBackgroundTaskWithName:@"Decrypt" expirationHandler:^{
         [UIApplication.sharedApplication endBackgroundTask:bg];
         bg = UIBackgroundTaskInvalid;
     }];
-    __weak typeof(self) weakSelf = self;
     __block NSString *ipa = nil, *error = nil;
     __block CFAbsoluteTime lastUI = 0;
-    void (^progress)(NSString *, double) = ^(NSString *step, double fraction) {
+    __block AppDecryptPhase lastPhase = AppDecryptPhaseConnect;
+    void (^progress)(AppDecryptPhase, NSString *, double) = ^(AppDecryptPhase phase, NSString *detail, double fraction) {
         CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
-        if (now - lastUI < 0.25 && fraction < 1) return;   // don't flood the main queue
+        // Don't flood the main queue, but never swallow a new step.
+        if (now - lastUI < 0.1 && phase == lastPhase) return;
         lastUI = now;
-        dispatch_async(dispatch_get_main_queue(), ^{
-            weakSelf.status = [NSString stringWithFormat:@"%@ — %.0f %%", step, fraction * 100];
-            weakSelf.navigationItem.prompt = [NSString stringWithFormat:@"%.0f %% · %@", fraction * 100, step];
-            // Never backwards: retries restart a step at a lower fraction.
-            UIProgressView *bar = weakSelf.progressBar;
-            if (fraction > bar.progress) [bar setProgress:(float)fraction animated:YES];
-        });
+        lastPhase = phase;
+        dispatch_async(dispatch_get_main_queue(), ^{ [sheet showStep:phase detail:detail fraction:fraction]; });
     };
     // Inside a SpringBoard session: when iOS won't decrypt in Cyanide,
     // SpringBoard does it (same kernel-access rules as the other tools).
@@ -802,68 +1046,28 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
     }, ^(BOOL ok, NSString *message) {
         if (bg != UIBackgroundTaskInvalid) { [UIApplication.sharedApplication endBackgroundTask:bg]; bg = UIBackgroundTaskInvalid; }
         typeof(self) me = weakSelf;
-        if (!me) return;
         me.busy = NO;
-        me.navigationItem.prompt = nil;
-        [me.progressBar removeFromSuperview];
-        me.progressBar = nil;
         if ([message isEqualToString:kSettingsFullExploitRequiredMessage]) {
-            me.status = kSettingsNoKernelAccessHint;
-            [me.tableView reloadData];
-            settings_tool_needs_exploit(me, me.tableView, @"App Decrypt", ^{ [weakSelf decrypt:app customBundleID:customBundleID]; });
+            [sheet dismissViewControllerAnimated:YES completion:askForAccess];
             return;
         }
         NSString *failure = error ?: message ?: @"Decryption failed. Check the log.";
-        me.status = ipa ? [NSString stringWithFormat:@"Saved %@.", ipa.lastPathComponent] : failure;
+        if (ipa) me.status = [NSString stringWithFormat:@"Saved %@.", ipa.lastPathComponent];
+        else me.problem = failure;
         [me.tableView reloadData];
-        if (!me.view.window) return;
-        // An alert, not just the footer: that is below the whole app list.
-        UIAlertController *ac = [UIAlertController
-            alertControllerWithTitle:ipa ? @"IPA Ready" : @"Decryption Failed"
-                             message:ipa ? [NSString stringWithFormat:@"%@ is saved in Decrypted IPAs.%@%@", ipa.lastPathComponent,
-                                            customBundleID.length ? [NSString stringWithFormat:@"\n\nCustom bundle ID: %@. Re-sign the IPA with a profile for that ID before installing.", customBundleID] : @"",
-                                            error.length ? [@"\n\n" stringByAppendingString:error] : @""] : failure
-                      preferredStyle:UIAlertControllerStyleAlert];
-        if (ipa) {
-            NSString *path = ipa;
-            [ac addAction:[UIAlertAction actionWithTitle:@"Share…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
-                typeof(self) me2 = weakSelf;
-                UITableViewCell *cell = [me2.tableView cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
-                if (me2) filebrowser_share_file(me2, path, NO, nil, cell, nil);
-            }]];
+        if (!ipa) {
+            [sheet failWithTitle:[NSString stringWithFormat:CyanideLocalized(@"%@ Wasn't Decrypted"), app[@"name"]] message:failure];
+            return;
         }
-        [ac addAction:[UIAlertAction actionWithTitle:ipa ? @"Done" : @"OK" style:UIAlertActionStyleCancel handler:nil]];
-        [me presentViewController:ac animated:YES completion:nil];
+        NSString *path = ipa;
+        NSString *summary = [NSString stringWithFormat:CyanideLocalized(@"%@ is saved in Decrypted IPAs.%@%@"), ipa.lastPathComponent,
+                             customBundleID.length ? [NSString stringWithFormat:CyanideLocalized(@"\n\nCustom bundle ID: %@. Re-sign the IPA with a profile for that ID before installing."), customBundleID] : @"",
+                             error.length ? [@"\n\n" stringByAppendingString:error] : @""];
+        [sheet finishWithTitle:@"IPA Ready" message:summary actionTitle:@"Share…" closeTitle:@"Done"
+                        action:^(UIViewController *presenter, UIView *source) {
+            filebrowser_share_file(presenter, path, NO, nil, source, nil);
+        }];
     });
-}
-
-- (void)showProgressBar
-{
-    [self.progressBar removeFromSuperview];
-    UINavigationBar *navBar = self.navigationController.navigationBar;
-    if (!navBar) return;
-    UIProgressView *bar = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleBar];
-    bar.translatesAutoresizingMaskIntoConstraints = NO;
-    [navBar addSubview:bar];
-    [NSLayoutConstraint activateConstraints:@[
-        [bar.leadingAnchor constraintEqualToAnchor:navBar.leadingAnchor],
-        [bar.trailingAnchor constraintEqualToAnchor:navBar.trailingAnchor],
-        [bar.bottomAnchor constraintEqualToAnchor:navBar.bottomAnchor],
-    ]];
-    self.progressBar = bar;
-}
-
-- (void)viewWillDisappear:(BOOL)animated
-{
-    [super viewWillDisappear:animated];
-    // The bar lives on the shared navigation bar: don't leave it on other screens.
-    self.progressBar.hidden = YES;
-}
-
-- (void)viewWillAppear:(BOOL)animated
-{
-    [super viewWillAppear:animated];
-    self.progressBar.hidden = NO;
 }
 
 #pragma mark Wallet card art
@@ -885,7 +1089,8 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
             // set after that survives the reload. Set first, as it was, the
             // result -- an error included -- was never shown.
             [weakSelf listJITApps];
-            weakSelf.status = ok ? @"Original restored. Respring or reopen Wallet to see it." : err;
+            if (ok) weakSelf.status = @"Original restored. Respring or reopen Wallet to see it.";
+            else weakSelf.problem = err;
             [weakSelf.tableView reloadData];
         }]];
     }
@@ -940,7 +1145,8 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
     NSString *err = nil;
     BOOL ok = lara_wallet_card_set_image(card, UIImagePNGRepresentation(scaled), &err);
     [self listJITApps];   // then the result: see the Restore Original handler
-    self.status = ok ? @"Card image replaced. Respring or reopen Wallet to see it." : err;
+    if (ok) self.status = @"Card image replaced. Respring or reopen Wallet to see it.";
+    else self.problem = err;
     [self.tableView reloadData];
 }
 
@@ -955,25 +1161,36 @@ static const NSInteger kLaraHUDModeCount = sizeof(kLaraHUDModes) / sizeof(kLaraH
     self.status = @"Removing the marks…";
     [self.tableView reloadData];
     __weak typeof(self) weakSelf = self;
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        NSUInteger done = 0;
-        NSString *lastError = nil;
-        for (NSString *path in paths) {
-            NSString *err = nil;
-            if (settings_root_remove_xattr(path, kLaraFreeProfileXattr, &err)) done++;
-            else lastError = err;
-        }
-        dispatch_async(dispatch_get_main_queue(), ^{
-            typeof(self) me = weakSelf;
-            if (!me) return;
-            me.busy = NO;
-            [me listJITApps];
-            me.status = done == paths.count
-                ? [NSString stringWithFormat:@"Removed the mark from %lu app%@.", (unsigned long)done, done == 1 ? @"" : @"s"]
-                : [NSString stringWithFormat:@"Removed %lu of %lu: %@", (unsigned long)done, (unsigned long)paths.count,
-                                             lastError ?: @"see the log"];
+    void (^runRemoval)(void) = ^{
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            NSUInteger done = 0;
+            NSString *lastError = nil;
+            for (NSString *path in paths) {
+                NSString *err = nil;
+                if (settings_root_remove_xattr(path, kLaraFreeProfileXattr, &err)) done++;
+                else lastError = err;
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                typeof(self) me = weakSelf;
+                if (!me) return;
+                me.busy = NO;
+                [me listJITApps];
+                if (done == paths.count)
+                    me.status = [NSString stringWithFormat:@"Removed the mark from %lu app%@.", (unsigned long)done, done == 1 ? @"" : @"s"];
+                else
+                    me.problem = [NSString stringWithFormat:CyanideLocalized(@"Removed %lu of %lu: %@"), (unsigned long)done, (unsigned long)paths.count,
+                                                            CyanideLocalized(lastError ?: @"see the log")];
+            });
         });
-    });
+    };
+    if (file_access_applies()) {
+        settings_ensure_explicit_krw_async(self, @"3-App Limit", ^(BOOL ready) {
+            if (ready) runRemoval();
+            else { self.busy = NO; [self.tableView reloadData]; }
+        });
+    } else {
+        runRemoval();
+    }
 }
 
 - (void)prefSwitched:(UISwitch *)sw

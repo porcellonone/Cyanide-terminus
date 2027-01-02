@@ -13,6 +13,16 @@
 #include "appledb.h"
 #include "utils.h"
 
+static NSString *gGrabLastError = nil;
+
+static void SetGrabError(NSString *message) {
+    gGrabLastError = [message copy];
+}
+
+NSString *grab_kernelcache_last_error(void) {
+    return gGrabLastError;
+}
+
 static bool ensureWritableDirectory(NSString *dir) {
     if (dir.length == 0) {
         dir = @".";
@@ -21,10 +31,13 @@ static bool ensureWritableDirectory(NSString *dir) {
     NSError *error = nil;
     if (![fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:&error]) {
         ERRLOG("Failed to create output directory %s! %s\n", dir.UTF8String, error.localizedDescription.UTF8String);
+        SetGrabError([NSString stringWithFormat:@"could not create output directory %@: %@",
+                      dir, error.localizedDescription ?: @"unknown error"]);
         return false;
     }
     if (![fm isWritableFileAtPath:dir]) {
         ERRLOG("Output directory %s is not writable!\n", dir.UTF8String);
+        SetGrabError([NSString stringWithFormat:@"output directory is not writable: %@", dir]);
         return false;
     }
     return true;
@@ -38,11 +51,15 @@ static bool fetchAndWrite(Partial *zip, NSString *name, NSString *zipPath, NSStr
     NSData *data = [zip getFileForPath:zipPath error:&error];
     if (!data) {
         ERRLOG("Failed to download %s! %s\n", name.UTF8String, error.localizedDescription.UTF8String);
+        SetGrabError([NSString stringWithFormat:@"could not download %@: %@",
+                      name, error.localizedDescription ?: @"unknown error"]);
         return false;
     }
 
     if (![data writeToFile:outPath options:NSDataWritingAtomic error:&error]) {
         ERRLOG("Failed to write %s to %s! %s\n", name.UTF8String, outPath.UTF8String, error.localizedDescription.UTF8String);
+        SetGrabError([NSString stringWithFormat:@"could not write %@ to %@: %@",
+                      name, outPath, error.localizedDescription ?: @"unknown error"]);
         return false;
     }
 
@@ -53,19 +70,23 @@ static bool fetchAndWrite(Partial *zip, NSString *name, NSString *zipPath, NSStr
 static bool downloadImages(NSString *boardconfig, NSString *zipURL, bool isOTA, NSString *kernelOutPath, NSString *extrasOutDir) {
     NSError *error = nil;
     NSString *pathPrefix = isOTA ? @"AssetData/boot" : @"";
+    SetGrabError(nil);
 
     if (!boardconfig) {
         ERRLOG("Missing boardconfig!\n");
+        SetGrabError(@"missing board configuration");
         return false;
     }
 
     if (!zipURL) {
         ERRLOG("Missing firmware URL!\n");
+        SetGrabError(@"missing firmware URL");
         return false;
     }
 
     if (!kernelOutPath) {
         ERRLOG("Missing output path!\n");
+        SetGrabError(@"missing output path");
         return false;
     }
 
@@ -80,6 +101,8 @@ static bool downloadImages(NSString *boardconfig, NSString *zipURL, bool isOTA, 
     Partial *zip = [Partial partialZipWithURL:[NSURL URLWithString:zipURL] error:&error];
     if (!zip) {
         ERRLOG("Failed to open zip file! %s\n", error.localizedDescription.UTF8String);
+        SetGrabError([NSString stringWithFormat:@"could not open firmware archive: %@",
+                      error.localizedDescription ?: @"unknown error"]);
         return false;
     }
 
@@ -88,12 +111,16 @@ static bool downloadImages(NSString *boardconfig, NSString *zipURL, bool isOTA, 
     NSData *buildManifestData = [zip getFileForPath:[pathPrefix stringByAppendingPathComponent:@"BuildManifest.plist"] error:&error];
     if (!buildManifestData) {
         ERRLOG("Failed to download BuildManifest.plist! %s\n", error.localizedDescription.UTF8String);
+        SetGrabError([NSString stringWithFormat:@"could not download BuildManifest.plist: %@",
+                      error.localizedDescription ?: @"unknown error"]);
         return false;
     }
 
     NSDictionary *buildManifest = [NSPropertyListSerialization propertyListWithData:buildManifestData options:0 format:NULL error:&error];
     if (!buildManifest) {
         ERRLOG("Failed to parse BuildManifest.plist! %s\n", error.localizedDescription.UTF8String);
+        SetGrabError([NSString stringWithFormat:@"could not parse BuildManifest.plist: %@",
+                      error.localizedDescription ?: @"unknown error"]);
         return false;
     }
 
@@ -122,6 +149,8 @@ static bool downloadImages(NSString *boardconfig, NSString *zipURL, bool isOTA, 
 
     if (!kernelCachePath) {
         ERRLOG("Failed to find kernelcache path in BuildManifest.plist!\n");
+        SetGrabError([NSString stringWithFormat:@"no kernelcache for board %@ in BuildManifest.plist",
+                      boardconfig]);
         return false;
     }
 
@@ -179,9 +208,12 @@ bool download_images(NSString *zipURL, bool isOTA, NSString *outDir) {
 // TODO: Only require one of model identifier/boardconfig and use API to get the other?
 bool grab_kernelcache_for(NSString *osStr, NSString *build, NSString *modelIdentifier, NSString *boardconfig, NSString *outPath) {
     bool isOTA = NO;
+    SetGrabError(nil);
     NSString *firmwareURL = getFirmwareURLFor(osStr, build, modelIdentifier, &isOTA);
     if (!firmwareURL) {
         ERRLOG("Failed to get firmware URL!\n");
+        SetGrabError([NSString stringWithFormat:@"no firmware URL for %@ %@ (%@)",
+                      osStr, build, modelIdentifier]);
         return false;
     }
 
@@ -190,9 +222,11 @@ bool grab_kernelcache_for(NSString *osStr, NSString *build, NSString *modelIdent
 
 bool grab_kernelcache(NSString *outPath) {
     bool isOTA = NO;
+    SetGrabError(nil);
     NSString *firmwareURL = getFirmwareURL(&isOTA);
     if (!firmwareURL) {
         ERRLOG("Failed to get firmware URL!\n");
+        SetGrabError(@"no firmware URL for this device");
         return false;
     }
 
@@ -201,9 +235,11 @@ bool grab_kernelcache(NSString *outPath) {
 
 bool grab_kernelcache_for_build_number(NSString *build, NSString *outPath) {
     bool isOTA = NO;
+    SetGrabError(nil);
     NSString *firmwareURL = getFirmwareURLFor(getOsStr(), build, getModelIdentifier(), &isOTA);
     if (!firmwareURL) {
         ERRLOG("Failed to get firmware URL for build number!\n");
+        SetGrabError([NSString stringWithFormat:@"no firmware URL for build %@", build]);
         return false;
     }
 

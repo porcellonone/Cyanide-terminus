@@ -8,7 +8,14 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 
+// Dark by design: the screens that show it are set to the dark style. In the
+// light style its text is black, for the moment the Log tab still looks like
+// the tab before it (see LogViewController).
 @interface LogTextView : UITextView
+// Shows a saved log in place of the live one.
+- (void)showFileText:(NSString *)text;
+// Text in the color of any other text: that moment, in dark mode.
+- (void)setPlainText:(BOOL)plain;
 @end
 
 // "2026-12-19 10:22:05 UTC, binary 1A2B…" — when the IPA was packaged (from
@@ -31,6 +38,11 @@ void log_user(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 // Info.plist's UIFileSharingEnabled surfaces these files in Files.app under
 // On My iPhone → Cyanide.
 void log_session_begin(void);
+// Same, but only when no session file is open. Pass the result to
+// log_session_finish() when the work is done: that does nothing for 0 (nothing
+// was opened) or when a queue run has started its own file since.
+unsigned log_session_begin_if_none(void);
+void log_session_finish(unsigned session);
 void log_session_end(void);
 void log_session_flush(void);  // flush + fsync, keep file open for background tail
 void log_session_run_finished(void);  // flush, then slow the sync cadence and cap the background tail

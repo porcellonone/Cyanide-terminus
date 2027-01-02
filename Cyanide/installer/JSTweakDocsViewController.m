@@ -4,6 +4,7 @@
 //
 
 #import "JSTweakDocsViewController.h"
+#import "../Localization/CyanideLanguage.h"
 
 @implementation JSTweakDocsViewController
 
@@ -38,8 +39,8 @@
     CGFloat m = 20.0;
     [NSLayoutConstraint activateConstraints:@[
         [scroll.topAnchor      constraintEqualToAnchor:self.view.topAnchor],
-        [scroll.leadingAnchor  constraintEqualToAnchor:self.view.leadingAnchor],
-        [scroll.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [scroll.leadingAnchor  constraintEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor],
+        [scroll.trailingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor],
         [scroll.bottomAnchor   constraintEqualToAnchor:self.view.bottomAnchor],
         [stack.topAnchor      constraintEqualToAnchor:scroll.contentLayoutGuide.topAnchor constant:12.0],
         [stack.leadingAnchor  constraintEqualToAnchor:scroll.contentLayoutGuide.leadingAnchor constant:m],
@@ -409,7 +410,7 @@
     NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
     ps.lineSpacing = 2.5;
     b.attributedText = [[NSAttributedString alloc]
-        initWithString:body attributes:@{
+        initWithString:CyanideLocalized(body) attributes:@{
             NSFontAttributeName: [UIFont fontWithName:@"Menlo" size:12.5] ?: [UIFont monospacedSystemFontOfSize:12.5 weight:UIFontWeightRegular],
             NSForegroundColorAttributeName: UIColor.secondaryLabelColor,
             NSParagraphStyleAttributeName: ps,

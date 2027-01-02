@@ -1,6 +1,6 @@
 //
 //  sb_walk.m
-//  Lifted verbatim from darksword_layout.m's rc_collect_list_views /
+//  Lifted verbatim from home_layout.m's rc_collect_list_views /
 //  rc_collect_from_windows so themer.m and any future tweak can share them
 //  without duplicating the BFS.
 //

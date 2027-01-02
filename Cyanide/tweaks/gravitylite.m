@@ -32,6 +32,11 @@ typedef struct {
     double h;
 } GL_CGRect;
 
+typedef struct { // CGPoint, also used for UIOffset
+    double x;
+    double y;
+} GL_CGPoint;
+
 typedef struct {
     double top;
     double left;
@@ -43,6 +48,28 @@ static uint64_t s_gravity_ptrs[8];
 static volatile int s_gravity_ptr_count = 0;
 static const uint64_t kGravityLiteOverlayTag = 0x47524156ULL; // "GRAV"
 static const double kGravityLiteSnapshotScale = 1.22;
+static const double kGravityLiteRestTime = 1.0e7; // as CYL_REST_TIME in cylinder.m
+
+// Local bookkeeping for the polled drag. The attachment itself lives in the
+// group dictionary under "dragAttachment".
+static uint64_t s_drag_poll_group = 0;      // group reported by the last poll
+static bool s_drag_poll_active = false;     // that poll saw Began/Changed
+static GL_CGPoint s_drag_poll_location;
+static GL_CGPoint s_drag_poll_translation;
+static bool s_drag_tracking = false;        // a grab was attempted this gesture
+static int s_drag_last_state = 0;
+static bool s_drag_sweep_pending = true;    // a stale attachment may exist
+
+static void gl_drag_reset_local(void)
+{
+    s_drag_poll_group = 0;
+    s_drag_poll_active = false;
+    s_drag_poll_location = (GL_CGPoint){0};
+    s_drag_poll_translation = (GL_CGPoint){0};
+    s_drag_tracking = false;
+    s_drag_last_state = 0;
+    s_drag_sweep_pending = true;
+}
 
 static uint64_t gl_safe_msg(uint64_t obj, const char *selName,
                             uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3)
@@ -146,6 +173,15 @@ static void gl_dict_set(uint64_t dict, const char *key, uint64_t value)
     uint64_t k = gl_key(key);
     if (!r_is_objc_ptr(k)) return;
     r_msg2(dict, "setObject:forKey:", value, k, 0, 0);
+    gl_release(k);
+}
+
+static void gl_dict_remove(uint64_t dict, const char *key)
+{
+    if (!r_is_objc_ptr(dict)) return;
+    uint64_t k = gl_key(key);
+    if (!r_is_objc_ptr(k)) return;
+    r_msg2(dict, "removeObjectForKey:", k, 0, 0, 0);
     gl_release(k);
 }
 
@@ -330,12 +366,11 @@ static bool gl_view_has_visible_window_rect(uint64_t view)
     if (!gl_get_rect(window, "bounds", &windowBounds) || !gl_rect_valid(windowBounds)) return false;
     if (!gl_convert_rect_to_view(view, bounds, window, &inWindow) || !gl_rect_valid(inWindow)) return false;
 
-    double maxX = inWindow.x + inWindow.w;
-    double maxY = inWindow.y + inWindow.h;
-    return maxX > 1.0 &&
-           maxY > 1.0 &&
-           inWindow.x < windowBounds.w - 1.0 &&
-           inWindow.y < windowBounds.h - 1.0;
+    // By its middle: behind an open app the home screen is smaller, and the
+    // edges of the pages next to the current one are in the window too.
+    double midX = inWindow.x + inWindow.w * 0.5;
+    double midY = inWindow.y + inWindow.h * 0.5;
+    return midX > 0.0 && midX < windowBounds.w && midY > 0.0 && midY < windowBounds.h;
 }
 
 static void gl_reset_transform(uint64_t view)
@@ -461,18 +496,33 @@ static uint64_t gl_overlay_for_list_view_ios26_legacy(uint64_t listView, GL_CGRe
     if (!r_is_objc_ptr(window)) return 0;
 
     GL_CGRect listBounds;
-    GL_CGRect overlayFrame;
     if (!gl_get_rect(listView, "bounds", &listBounds) || !gl_rect_valid(listBounds)) return 0;
-    if (!gl_convert_rect_to_view(listView, listBounds, window, &overlayFrame) ||
-        !gl_rect_valid(overlayFrame)) {
-        return 0;
+
+    // Behind an open app, and Cyanide is one, the home screen is made smaller.
+    // The overlay goes into the outermost view in which the page has its real
+    // size, so it gets smaller and larger together with the home screen.
+    uint64_t host = 0;
+    GL_CGRect overlayFrame = {0};
+    uint64_t view = gl_safe_msg(listView, "superview", 0, 0, 0, 0);
+    for (int depth = 0; depth < 24 && r_is_objc_ptr(view) && view != window; depth++) {
+        GL_CGRect frame;
+        if (!gl_convert_rect_to_view(listView, listBounds, view, &frame) ||
+            fabs(frame.w - listBounds.w) > 0.5 || fabs(frame.h - listBounds.h) > 0.5) break;
+        host = view;
+        overlayFrame = frame;
+        view = gl_safe_msg(view, "superview", 0, 0, 0, 0);
     }
+    if (!r_is_objc_ptr(host)) return 0;
 
     uint64_t overlay = gl_view_with_frame(overlayFrame);
     if (!r_is_objc_ptr(overlay)) return 0;
     gl_set_bool(overlay, "setClipsToBounds:", true);
     gl_set_bool(overlay, "setUserInteractionEnabled:", false);
-    r_msg2_main(window, "addSubview:", overlay, 0, 0, 0);
+    // Cylinder's animations stay on the icons and count in points scrolled. In
+    // a page they follow its scrolling; here they would run by the clock and
+    // move the icons away, so the time here is past their end.
+    gl_set_double(gl_safe_msg(overlay, "layer", 0, 0, 0, 0), "setTimeOffset:", kGravityLiteRestTime);
+    r_msg2_main(host, "addSubview:", overlay, 0, 0, 0);
     if (overlayFrameOut) *overlayFrameOut = overlayFrame;
     return overlay;
 }
@@ -688,7 +738,7 @@ static uint64_t gl_current_root_list_view(uint64_t ctrl, uint64_t mgr)
     return list;
 }
 
-static uint64_t gl_current_root_list_view_ios26_legacy(uint64_t ctrl)
+static uint64_t gl_current_root_list_view_ios26_legacy(uint64_t ctrl, uint64_t mgr)
 {
     uint64_t list = 0;
     if (gl_safe_msg(ctrl, "hasOpenFolder", 0, 0, 0, 0)) {
@@ -697,6 +747,9 @@ static uint64_t gl_current_root_list_view_ios26_legacy(uint64_t ctrl)
     if (!r_is_objc_ptr(list)) list = gl_safe_msg(ctrl, "currentRootIconList", 0, 0, 0, 0);
     if (!r_is_objc_ptr(list)) list = gl_safe_msg(ctrl, "currentRootIconListView", 0, 0, 0, 0);
     if (!r_is_objc_ptr(list)) list = gl_safe_msg(ctrl, "currentIconListView", 0, 0, 0, 0);
+    // iOS 27 only has it here.
+    if (!r_is_objc_ptr(list)) list = gl_safe_msg(gl_root_folder_controller(ctrl, mgr), "currentIconListView", 0, 0, 0, 0);
+    if (!r_is_objc_ptr(list)) list = gl_safe_msg(mgr, "currentRootIconList", 0, 0, 0, 0);
     return list;
 }
 
@@ -977,6 +1030,9 @@ static bool gl_build_group_ios26_per_icon(uint64_t groups,
         return false;
     }
 
+    // Experimental drag scaffold: the helper creates the overlay non-interactive.
+    gl_set_bool(overlay, "setUserInteractionEnabled:", true);
+
     GL_CGRect overlayBounds = {0.0, 0.0, overlayFrame.w, overlayFrame.h};
     int added = 0;
 
@@ -1080,6 +1136,25 @@ static bool gl_build_group_ios26_per_icon(uint64_t groups,
         gl_dict_set(group, "listView", listView);
         gl_dict_set(group, "referenceView", overlay);
         gl_dict_set(group, "overlay", overlay);
+
+        // Experimental drag scaffold: dummy target/action, state is polled
+        // through gravitylite_poll_drag().
+        uint64_t panCls = r_class("UIPanGestureRecognizer");
+        uint64_t panAction = r_sel("setNeedsLayout");
+        uint64_t panAlloc = (r_is_objc_ptr(panCls) && panAction)
+            ? r_msg2(panCls, "alloc", 0, 0, 0, 0)
+            : 0;
+        uint64_t panGesture = r_is_objc_ptr(panAlloc)
+            ? r_msg2_main(panAlloc, "initWithTarget:action:", overlay, panAction, 0, 0)
+            : 0;
+        if (r_is_objc_ptr(panGesture)) {
+            r_msg2_main(overlay, "addGestureRecognizer:", panGesture, 0, 0, 0);
+            gl_dict_set(group, "panGesture", panGesture);
+            gl_release(panGesture);
+        } else {
+            printf("[GRAVITY] Could not create pan gesture for this group.\n");
+        }
+
         gl_array_add(groups, group);
         gl_release(group);
     } else {
@@ -1325,6 +1400,7 @@ bool gravitylite_stop_in_session(void)
 {
     __atomic_store_n(&s_gravity_ptr_count, 0, __ATOMIC_SEQ_CST);
     memset(s_gravity_ptrs, 0, sizeof(s_gravity_ptrs));
+    gl_drag_reset_local();
 
     uint64_t ctrl = gl_icon_controller();
     if (!r_is_objc_ptr(ctrl)) {
@@ -1456,7 +1532,7 @@ bool gravitylite_apply_in_session(GravityLiteConfig config)
         int processedCount = 0;
         uint64_t dockListView = gl_dock_list_view(ctrl, mgr);
 
-        uint64_t currentListView = gl_current_root_list_view_ios26_legacy(ctrl);
+        uint64_t currentListView = gl_current_root_list_view_ios26_legacy(ctrl, mgr);
         if (r_is_objc_ptr(currentListView) &&
             r_msg2(currentListView, "isKindOfClass:", listViewCls, 0, 0, 0)) {
             printf("[GRAVITY] Capturing current home screen page...\n");
@@ -1651,8 +1727,397 @@ bool gravitylite_update_gravity_angle_in_session(double angle, double magnitude)
     return true;
 }
 
+static bool gl_get_point(uint64_t obj, const char *selName, uint64_t view, GL_CGPoint *out)
+{
+    if (!r_is_objc_ptr(obj) || !selName || !out) return false;
+    memset(out, 0, sizeof(*out));
+    return r_msg2_main_struct_ret(obj, selName,
+                                  out, sizeof(*out),
+                                  &view, sizeof(view),
+                                  NULL, 0, NULL, 0, NULL, 0);
+}
+
+static bool gl_convert_point(uint64_t obj, const char *selName,
+                             GL_CGPoint point, uint64_t view, GL_CGPoint *out)
+{
+    if (!r_is_objc_ptr(obj) || !selName || !out) return false;
+    memset(out, 0, sizeof(*out));
+    return r_msg2_main_struct_ret(obj, selName,
+                                  out, sizeof(*out),
+                                  &point, sizeof(point),
+                                  &view, sizeof(view),
+                                  NULL, 0, NULL, 0);
+}
+
+static void gl_set_point(uint64_t obj, const char *selName, GL_CGPoint point)
+{
+    if (!r_is_objc_ptr(obj) || !selName) return;
+    r_msg2_main_raw(obj, selName,
+                    &point, sizeof(point),
+                    NULL, 0, NULL, 0, NULL, 0);
+}
+
+static uint64_t gl_drag_groups(uint64_t *countOut)
+{
+    *countOut = 0;
+    uint64_t ctrl = gl_icon_controller();
+    uint64_t state = r_is_objc_ptr(ctrl) ? gl_get_state(ctrl) : 0;
+    if (!r_is_objc_ptr(state)) return 0;
+    uint64_t groups = gl_dict_get(state, "groups");
+    uint64_t count = gl_array_count(groups);
+    *countOut = count > 64 ? 64 : count;
+    return groups;
+}
+
+static bool gl_drag_state_active(int state)
+{
+    return state == 1 || state == 2;
+}
+
+static bool gl_poll_drag(double *outTranslationX, double *outTranslationY,
+                         double *outLocationX, double *outLocationY, int *outState)
+{
+    uint64_t count = 0;
+    uint64_t groups = gl_drag_groups(&count);
+
+    uint64_t chosen = 0, chosenPan = 0, chosenIndex = 0;
+    int gestureState = 0;
+    for (uint64_t i = 0; i < count; i++) {
+        uint64_t group = gl_array_object(groups, i);
+        // Stay on the dragged group until its end has been reported.
+        if (s_drag_poll_active && group != s_drag_poll_group) continue;
+        uint64_t panGesture = gl_dict_get(group, "panGesture");
+        if (!r_is_objc_ptr(panGesture)) continue;
+
+        int st = (int)r_msg2_main(panGesture, "state", 0, 0, 0, 0);
+        if (!r_last_main_ok()) {
+            // A lost reply reads as 0 and would look like the finger lifting.
+            printf("[GRAVITY] drag poll: could not read state for group %llu\n", i);
+            return false;
+        }
+        if (!chosen || gl_drag_state_active(st)) {
+            chosen = group;
+            chosenPan = panGesture;
+            chosenIndex = i;
+            gestureState = st;
+        }
+        if (gl_drag_state_active(st)) break;
+    }
+    if (!chosen) {
+        s_drag_poll_group = 0;
+        s_drag_poll_active = false;
+        return false;
+    }
+
+    uint64_t overlay = gl_dict_get(chosen, "overlay");
+    GL_CGPoint translation = {0};
+    GL_CGPoint location = {0};
+    if (!gl_get_point(chosenPan, "translationInView:", overlay, &translation)) {
+        printf("[GRAVITY] drag poll: could not read translation for group %llu\n", chosenIndex);
+        return false;
+    }
+    if (!gl_get_point(chosenPan, "locationInView:", overlay, &location)) {
+        printf("[GRAVITY] drag poll: could not read location for group %llu\n", chosenIndex);
+        return false;
+    }
+
+    if (outTranslationX) *outTranslationX = translation.x;
+    if (outTranslationY) *outTranslationY = translation.y;
+    if (outLocationX) *outLocationX = location.x;
+    if (outLocationY) *outLocationY = location.y;
+    if (outState) *outState = gestureState;
+
+    if (gestureState != 0 || s_drag_poll_active) {
+        printf("[GRAVITY] drag poll: group=%llu translation=(%.1f, %.1f) location=(%.1f, %.1f) state=%d\n",
+               chosenIndex, translation.x, translation.y, location.x, location.y, gestureState);
+    }
+
+    s_drag_poll_group = chosen;
+    s_drag_poll_active = gl_drag_state_active(gestureState);
+    s_drag_poll_location = location;
+    s_drag_poll_translation = translation;
+    return true;
+}
+
+bool gravitylite_poll_drag(double *outTranslationX, double *outTranslationY,
+                           double *outLocationX, double *outLocationY, int *outState)
+{
+    uint32_t oldSettle = r_settle_us(0);
+    bool ok = gl_poll_drag(outTranslationX, outTranslationY, outLocationX, outLocationY, outState);
+    r_settle_us(oldSettle);
+    return ok;
+}
+
+// Index of item in the group's dynamic items, or -1.
+static int gl_drag_item_index(uint64_t items, uint64_t item)
+{
+    if (!r_is_objc_ptr(items) || !r_is_objc_ptr(item)) return -1;
+    uint64_t index = r_msg2(items, "indexOfObjectIdenticalTo:", item, 0, 0, 0);
+    if (!r_last_call_ok() || index >= 4096) return -1; // NSNotFound
+    return (int)index;
+}
+
+static uint64_t gl_drag_hit_test(uint64_t overlay, uint64_t items, GL_CGPoint point, int *indexOut)
+{
+    uint64_t noEvent = 0;
+    uint64_t view = r_msg2_main_raw(overlay, "hitTest:withEvent:",
+                                    &point, sizeof(point),
+                                    &noEvent, sizeof(noEvent),
+                                    NULL, 0, NULL, 0);
+    // The hit is often a subview inside the icon: climb to the dynamic item.
+    for (int depth = 0; depth < 16 && r_is_objc_ptr(view) && view != overlay; depth++) {
+        int index = gl_drag_item_index(items, view);
+        if (index >= 0) {
+            *indexOut = index;
+            return view;
+        }
+        view = r_msg2_main(view, "superview", 0, 0, 0, 0);
+    }
+
+    // Views that ignore touches (snapshots) are skipped above; their layers
+    // still answer a hit test. CALayer wants the point in superlayer space.
+    uint64_t rootLayer = r_msg2_main(overlay, "layer", 0, 0, 0, 0);
+    uint64_t superLayer = r_is_objc_ptr(rootLayer) ? r_msg2_main(rootLayer, "superlayer", 0, 0, 0, 0) : 0;
+    GL_CGPoint inSuper = {0};
+    if (!r_is_objc_ptr(superLayer) ||
+        !gl_convert_point(rootLayer, "convertPoint:toLayer:", point, superLayer, &inSuper)) {
+        return 0;
+    }
+    uint64_t layer = r_msg2_main_raw(rootLayer, "hitTest:",
+                                     &inSuper, sizeof(inSuper),
+                                     NULL, 0, NULL, 0, NULL, 0);
+    for (int depth = 0; depth < 32 && r_is_objc_ptr(layer) && layer != rootLayer; depth++) {
+        uint64_t parent = r_msg2_main(layer, "superlayer", 0, 0, 0, 0);
+        if (parent == rootLayer) {
+            uint64_t item = r_msg2_main(layer, "delegate", 0, 0, 0, 0);
+            int index = gl_drag_item_index(items, item);
+            if (index < 0) return 0;
+            *indexOut = index;
+            return item;
+        }
+        layer = parent;
+    }
+    return 0;
+}
+
+static bool gl_class_name(uint64_t obj, char *out, size_t outLen)
+{
+    out[0] = '\0';
+    if (!r_is_objc_ptr(obj)) return false;
+    uint64_t name = r_dlsym_call(R_TIMEOUT, "object_getClassName", obj, 0, 0, 0, 0, 0, 0, 0);
+    if (!name) return false;
+    uint64_t copy = r_dlsym_call(R_TIMEOUT, "strdup", name, 0, 0, 0, 0, 0, 0, 0);
+    if (!copy) return false;
+    bool ok = remote_read_string(copy, out, outLen);
+    r_free(copy);
+    if (!ok) out[0] = '\0';
+    return ok && out[0];
+}
+
+// Bundle identifier for app icons, otherwise the icon's or view's class.
+static void gl_drag_item_name(uint64_t item, char *out, size_t outLen)
+{
+    char cls[96] = {0};
+    gl_class_name(item, cls, sizeof(cls));
+    snprintf(out, outLen, "%s", cls[0] ? cls : "unknown");
+
+    uint64_t iconViewCls = r_class("SBIconView");
+    if (!r_is_objc_ptr(iconViewCls) ||
+        !(r_msg2(item, "isKindOfClass:", iconViewCls, 0, 0, 0) & 0xff)) {
+        return;
+    }
+    uint64_t icon = gl_safe_msg(item, "icon", 0, 0, 0, 0);
+    if (!gl_class_name(icon, cls, sizeof(cls))) return;
+    snprintf(out, outLen, "%s", cls);
+
+    // Same guarded path themer uses: other identifier selectors on iOS 26
+    // can return values that are not objects.
+    if (!strstr(cls, "ApplicationIcon") || strstr(cls, "WidgetIcon") || strstr(cls, "FolderIcon")) return;
+    uint64_t app = gl_safe_msg(icon, "application", 0, 0, 0, 0);
+    uint64_t bundleID = gl_safe_msg(app, "bundleIdentifier", 0, 0, 0, 0);
+    char buf[160] = {0};
+    if (r_read_nsstring(bundleID, buf, sizeof(buf)) && buf[0]) snprintf(out, outLen, "%s", buf);
+}
+
+// Returns true when the group had an attachment and it was removed.
+static bool gl_drag_detach(uint64_t group)
+{
+    uint64_t attachment = gl_dict_get(group, "dragAttachment");
+    if (!r_is_objc_ptr(attachment)) return false;
+
+    uint64_t animator = gl_dict_get(group, "animator");
+    r_msg2(attachment, "retain", 0, 0, 0, 0);
+    if (!r_last_call_ok()) return false;
+    if (r_is_objc_ptr(animator)) {
+        r_msg2_main(animator, "removeBehavior:", attachment, 0, 0, 0);
+        if (!r_last_main_ok()) {
+            printf("[GRAVITY] drag: could not remove attachment 0x%llx\n", attachment);
+            s_drag_sweep_pending = true;
+            gl_release(attachment); // the dictionary still holds it
+            return false;
+        }
+    }
+    gl_dict_remove(group, "dragAttachment");
+    // Possibly the last reference: let UIKit tear it down on the main thread.
+    r_perform_main(attachment, r_sel("release"), 0, true);
+    return true;
+}
+
+static int gl_drag_detach_all(uint64_t groups, uint64_t count)
+{
+    int removed = 0;
+    s_drag_sweep_pending = count == 0; // lookup may have failed; retry later
+    for (uint64_t i = 0; i < count; i++) {
+        if (gl_drag_detach(gl_array_object(groups, i))) removed++;
+    }
+    return removed;
+}
+
+static void gl_drag_begin(uint64_t groups, uint64_t count, GL_CGPoint location)
+{
+    if (gl_drag_detach_all(groups, count) > 0) {
+        printf("[GRAVITY] drag begin: removed previous attachment\n");
+    }
+
+    uint64_t group = 0, panGesture = 0, groupIndex = 0;
+    for (uint64_t i = 0; i < count; i++) {
+        uint64_t candidate = gl_array_object(groups, i);
+        uint64_t pan = gl_dict_get(candidate, "panGesture");
+        if (!r_is_objc_ptr(pan)) continue;
+        if (!group || candidate == s_drag_poll_group) {
+            group = candidate;
+            panGesture = pan;
+            groupIndex = i;
+        }
+        if (candidate == s_drag_poll_group) break;
+    }
+    uint64_t animator = gl_dict_get(group, "animator");
+    uint64_t overlay = gl_dict_get(group, "overlay");
+    uint64_t items = gl_dict_get(group, "snapshots");
+    if (!r_is_objc_ptr(items)) items = gl_dict_get(group, "icons");
+    if (!r_is_objc_ptr(animator) || !r_is_objc_ptr(overlay) || !r_is_objc_ptr(items)) {
+        printf("[GRAVITY] drag begin: no draggable group\n");
+        return;
+    }
+
+    // By the time a poll sees the pan the finger has usually left the icon,
+    // so grab whatever was under the point where the pan started.
+    GL_CGPoint translation = {0};
+    if (group == s_drag_poll_group &&
+        location.x == s_drag_poll_location.x && location.y == s_drag_poll_location.y) {
+        translation = s_drag_poll_translation;
+    } else if (!gl_get_point(panGesture, "translationInView:", overlay, &translation)) {
+        translation = (GL_CGPoint){0};
+    }
+    GL_CGPoint grab = { location.x - translation.x, location.y - translation.y };
+
+    int index = -1;
+    uint64_t item = gl_drag_hit_test(overlay, items, grab, &index);
+    if (!r_is_objc_ptr(item) && hypot(translation.x, translation.y) > 1.0) {
+        grab = location;
+        item = gl_drag_hit_test(overlay, items, grab, &index);
+    }
+    if (!r_is_objc_ptr(item)) {
+        printf("[GRAVITY] drag begin: no icon at (%.1f, %.1f) in group %llu\n",
+               location.x - translation.x, location.y - translation.y, groupIndex);
+        return;
+    }
+
+    // offsetFromCenter is in the item's own (unrotated) coordinates.
+    GL_CGPoint offset = {0};
+    GL_CGPoint local = {0};
+    GL_CGRect bounds = {0};
+    bool haveOffset = gl_get_rect(item, "bounds", &bounds) && gl_rect_valid(bounds) &&
+                      gl_convert_point(item, "convertPoint:fromView:", grab, overlay, &local);
+    if (haveOffset) {
+        offset.x = fmax(-bounds.w * 0.5, fmin(bounds.w * 0.5, local.x - (bounds.x + bounds.w * 0.5)));
+        offset.y = fmax(-bounds.h * 0.5, fmin(bounds.h * 0.5, local.y - (bounds.y + bounds.h * 0.5)));
+    }
+
+    uint64_t cls = r_class("UIAttachmentBehavior");
+    uint64_t obj = r_is_objc_ptr(cls) ? r_msg2(cls, "alloc", 0, 0, 0, 0) : 0;
+    uint64_t attachment = r_is_objc_ptr(obj)
+        ? r_msg2_main_raw(obj, "initWithItem:offsetFromCenter:attachedToAnchor:",
+                          &item, sizeof(item),
+                          &offset, sizeof(offset),
+                          &grab, sizeof(grab),
+                          NULL, 0)
+        : 0;
+    if (!r_is_objc_ptr(attachment)) {
+        printf("[GRAVITY] drag begin: could not create attachment for icon %d\n", index);
+        return;
+    }
+
+    gl_dict_set(group, "dragAttachment", attachment);
+    if (gl_dict_get(group, "dragAttachment") != attachment) {
+        // Without the record it could never be removed again.
+        printf("[GRAVITY] drag begin: could not store attachment\n");
+        r_perform_main(attachment, r_sel("release"), 0, true);
+        return;
+    }
+    r_msg2_main(animator, "addBehavior:", attachment, 0, 0, 0);
+    gl_release(attachment);
+    gl_set_point(attachment, "setAnchorPoint:", location);
+
+    char name[160];
+    gl_drag_item_name(item, name, sizeof(name));
+    printf("[GRAVITY] drag begin: grabbed icon %d (%s, 0x%llx) in group %llu at (%.1f, %.1f) offset=(%.1f, %.1f)\n",
+           index, name, item, groupIndex, grab.x, grab.y, offset.x, offset.y);
+}
+
+static void gl_drag_move(uint64_t groups, uint64_t count, GL_CGPoint location)
+{
+    for (uint64_t i = 0; i < count; i++) {
+        uint64_t attachment = gl_dict_get(gl_array_object(groups, i), "dragAttachment");
+        if (!r_is_objc_ptr(attachment)) continue;
+        gl_set_point(attachment, "setAnchorPoint:", location);
+        printf("[GRAVITY] drag move: group=%llu anchor=(%.1f, %.1f)\n", i, location.x, location.y);
+        return;
+    }
+}
+
+static void gl_apply_drag(GL_CGPoint location, int state)
+{
+    uint64_t count = 0;
+    uint64_t groups = gl_drag_groups(&count);
+    bool wasTracking = s_drag_tracking;
+    int lastState = s_drag_last_state;
+    s_drag_last_state = state;
+
+    if (gl_drag_state_active(state)) {
+        // Began can be sampled twice in a row, or never sampled at all.
+        bool fresh = !wasTracking || (state == 1 && lastState != 1);
+        s_drag_tracking = true;
+        if (fresh) gl_drag_begin(groups, count, location);
+        else gl_drag_move(groups, count, location);
+        return;
+    }
+
+    s_drag_tracking = false;
+    int removed = gl_drag_detach_all(groups, count);
+    if (wasTracking || removed > 0 || (state >= 3 && lastState < 3)) {
+        printf("[GRAVITY] drag end: state=%d at (%.1f, %.1f), %s\n",
+               state, location.x, location.y,
+               removed > 0 ? "attachment removed" : "no attachment");
+    }
+}
+
+void gravitylite_apply_drag_in_session(double locationX, double locationY, int state)
+{
+    if (state <= 0 && !s_drag_tracking && !s_drag_sweep_pending) {
+        s_drag_last_state = 0;
+        return;
+    }
+    if (gl_drag_state_active(state) && (!isfinite(locationX) || !isfinite(locationY))) return;
+
+    uint32_t oldSettle = r_settle_us(0);
+    gl_apply_drag((GL_CGPoint){ locationX, locationY }, state);
+    r_settle_us(oldSettle);
+}
+
 void gravitylite_forget_remote_state(void)
 {
     __atomic_store_n(&s_gravity_ptr_count, 0, __ATOMIC_SEQ_CST);
     memset(s_gravity_ptrs, 0, sizeof(s_gravity_ptrs));
+    gl_drag_reset_local();
 }

@@ -6,9 +6,9 @@
 #import "UpdateChecker.h"
 #import "LogTextView.h"   // mirror printf into the chain log
 
-static NSString * const kReleasesAPI             = @"https://api.github.com/repos/kolbicz/cyanide/releases/latest";
+static NSString * const kReleasesAPI             = @"https://api.github.com/repos/kolbicz/Cyanide-terminus/releases?per_page=20";
 // Opened instead of the feed's html_url when that isn't an https github.com link.
-static NSString * const kReleasesPage            = @"https://github.com/kolbicz/cyanide/releases";
+static NSString * const kReleasesPage            = @"https://github.com/kolbicz/Cyanide-terminus/releases";
 static NSString * const kUpdateSkippedVersionKey = @"installer.update.skippedVersion";
 static NSString * const kUpdateSnoozeUntilKey    = @"installer.update.snoozeUntil";
 static NSString * const kUpdateLastCheckAtKey    = @"installer.update.lastCheckAt";
@@ -46,14 +46,6 @@ static const NSTimeInterval kAutoCheckMinInterval = 24 * 60 * 60; // 24h
     return v.length > 0 ? v : @"0";
 }
 
-- (NSString *)normalizeTag:(NSString *)tag
-{
-    if ([tag hasPrefix:@"v"] || [tag hasPrefix:@"V"]) {
-        return [tag substringFromIndex:1];
-    }
-    return tag;
-}
-
 static int compare_versions(NSString *a, NSString *b)
 {
     NSArray<NSString *> *aParts = [a componentsSeparatedByString:@"."];
@@ -66,6 +58,41 @@ static int compare_versions(NSString *a, NSString *b)
         if (ai > bi) return 1;
     }
     return 0;
+}
+
+// "2.0.2" from "Cyanide-2.0.2-beta3.ipa" or "v2.0.2"; nil without a version.
+static NSString *update_version_in(NSString *text)
+{
+    if (![text isKindOfClass:NSString.class]) return nil;
+    NSRange r = [text rangeOfString:@"[0-9]+(\\.[0-9]+)+" options:NSRegularExpressionSearch];
+    return r.location == NSNotFound ? nil : [text substringWithRange:r];
+}
+
+// The release with the highest version: { version, url, notes }. The betas are
+// GitHub pre-releases tagged "beta-3", so /releases/latest never returns them
+// and the version is only in the name of the attached IPA. Releases without an
+// IPA can't be installed and are left out.
+static NSDictionary<NSString *, NSString *> *update_newest_release(id feed)
+{
+    if (![feed isKindOfClass:NSArray.class]) return nil;
+    NSDictionary<NSString *, NSString *> *newest = nil;
+    for (NSDictionary *release in (NSArray *)feed) {
+        if (![release isKindOfClass:NSDictionary.class]) continue;
+        id draft = release[@"draft"], url = release[@"html_url"], notes = release[@"body"], assets = release[@"assets"];
+        if (([draft isKindOfClass:NSNumber.class] && [draft boolValue]) ||
+            ![url isKindOfClass:NSString.class] || ![assets isKindOfClass:NSArray.class]) continue;
+        NSString *version = nil;
+        for (NSDictionary *asset in (NSArray *)assets) {
+            id name = [asset isKindOfClass:NSDictionary.class] ? asset[@"name"] : nil;
+            if (![name isKindOfClass:NSString.class] || ![[name lowercaseString] hasSuffix:@".ipa"]) continue;
+            version = update_version_in(name) ?: update_version_in(release[@"tag_name"]);
+            if (version) break;
+        }
+        if (!version || (newest && compare_versions(version, newest[@"version"]) <= 0)) continue;
+        newest = @{ @"version": version, @"url": url,
+                    @"notes": [notes isKindOfClass:NSString.class] ? notes : @"" };
+    }
+    return newest;
 }
 
 // nil for an HTTP 200; otherwise the failure text.
@@ -152,19 +179,17 @@ static NSString *update_http_failure(NSURLResponse *response)
         }
         NSError *jsonErr = nil;
         id obj = [NSJSONSerialization JSONObjectWithData:data options:0 error:&jsonErr];
-        if (jsonErr || ![obj isKindOfClass:NSDictionary.class]) {
+        if (jsonErr || ![obj isKindOfClass:NSArray.class]) {
             printf("[UPDATE] release JSON parse failed\n");
             return;
         }
-        NSDictionary *release = obj;
-        NSString *tag     = release[@"tag_name"];
-        NSString *htmlURL = release[@"html_url"];
-        id bodyObj        = release[@"body"];
-        NSString *body    = [bodyObj isKindOfClass:NSString.class] ? (NSString *)bodyObj : nil;
-        if (![tag isKindOfClass:NSString.class] || ![htmlURL isKindOfClass:NSString.class]) {
-            printf("[UPDATE] release feed missing tag_name/html_url\n");
+        NSDictionary<NSString *, NSString *> *release = update_newest_release(obj);
+        if (!release) {
+            printf("[UPDATE] release feed has no usable release\n");
             return;
         }
+        NSString *htmlURL = release[@"url"];
+        NSString *body    = release[@"notes"];
 
         // Both gates are burned only when no prompt is owed (no update /
         // skipped / snoozed) or a prompt is actually presented: a prompt
@@ -172,7 +197,7 @@ static NSString *update_http_failure(NSURLResponse *response)
         // the update until the throttle runs out.
         if (!strongSelf) return;
 
-        NSString *latest  = [strongSelf normalizeTag:tag];
+        NSString *latest  = release[@"version"];
         NSString *current = [strongSelf currentVersion];
         if (compare_versions(latest, current) <= 0) {
             [strongSelf markAutoCheckTimestamp];
@@ -264,19 +289,16 @@ static NSString *update_http_failure(NSURLResponse *response)
         } else {
             NSError *jsonErr = nil;
             id obj = [NSJSONSerialization JSONObjectWithData:data options:0 error:&jsonErr];
-            if (jsonErr || ![obj isKindOfClass:NSDictionary.class]) {
+            if (jsonErr || ![obj isKindOfClass:NSArray.class]) {
                 failureReason = @"Could not parse the release feed.";
             } else {
-                NSDictionary *release = obj;
-                id tagObj  = release[@"tag_name"];
-                id urlObj  = release[@"html_url"];
-                id bodyObj = release[@"body"];
-                if (![tagObj isKindOfClass:NSString.class] || ![urlObj isKindOfClass:NSString.class]) {
-                    failureReason = @"Release feed was missing fields.";
+                NSDictionary<NSString *, NSString *> *release = update_newest_release(obj);
+                if (!release) {
+                    failureReason = @"The release feed has no usable release.";
                 } else {
-                    latest  = self_ ? [self_ normalizeTag:tagObj] : tagObj;
-                    htmlURL = urlObj;
-                    notes   = [bodyObj isKindOfClass:NSString.class] ? bodyObj : nil;
+                    latest  = release[@"version"];
+                    htmlURL = release[@"url"];
+                    notes   = release[@"notes"];
                 }
             }
         }
@@ -366,6 +388,10 @@ static NSString *update_http_failure(NSURLResponse *response)
                                   options:0 range:NSMakeRange(0, clean.length)];
         [clean replaceOccurrencesOfString:@"`"    withString:@""
                                   options:0 range:NSMakeRange(0, clean.length)];
+        [clean replaceOccurrencesOfString:@"(?m)^[#>]+ *" withString:@""
+                                  options:NSRegularExpressionSearch range:NSMakeRange(0, clean.length)];
+        [clean replaceOccurrencesOfString:@"\\[([^\\]]*)\\]\\([^)]*\\)" withString:@"$1"
+                                  options:NSRegularExpressionSearch range:NSMakeRange(0, clean.length)];
         NSString *body = clean;
         const NSUInteger kMaxNotesChars = 800;
         if (body.length > kMaxNotesChars) {

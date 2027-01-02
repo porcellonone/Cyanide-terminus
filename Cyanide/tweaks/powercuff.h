@@ -9,5 +9,7 @@
 #import <stdbool.h>
 
 bool powercuff_apply(const char *level);
+// The thermalmonitord the last successful powercuff_apply() set (0: none).
+int powercuff_applied_pid(void);
 
 #endif

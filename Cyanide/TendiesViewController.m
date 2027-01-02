@@ -10,6 +10,8 @@
 #import "TendiesViewController.h"
 #import "SettingsViewController.h"
 #import "tweaks/tendies.h"
+#import "utils/file_access.h"
+#import "Localization/CyanideLanguage.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 static NSString * const kTDCredit =
@@ -24,7 +26,6 @@ typedef NS_ENUM(NSInteger, TDSection) {
 @interface TendiesViewController () <UIDocumentPickerDelegate>
 @property (nonatomic, copy) NSArray<NSDictionary *> *added;
 @property (nonatomic) BOOL busy;
-@property (nonatomic, copy) NSString *status;
 @end
 
 @implementation TendiesViewController
@@ -38,7 +39,6 @@ typedef NS_ENUM(NSInteger, TDSection) {
 - (void)viewDidLoad
 {
     [super viewDidLoad];
-    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
     self.added = tendies_added();
 }
 
@@ -51,21 +51,51 @@ typedef NS_ENUM(NSInteger, TDSection) {
     self.status = [name stringByAppendingString:@"…"];
     [self.tableView reloadData];
     __weak typeof(self) weakSelf = self;
-    settings_kernel_file_tool_async("Tendies", NO, work, ^(BOOL ok, NSString *message) {
+    settings_mobile_file_tool_async("Tendies", work, ^(BOOL ok, NSString *message) {
         typeof(self) me = weakSelf;
         if (!me) return;
         me.busy = NO;
         me.added = tendies_added();
         if ([message isEqualToString:kSettingsFullExploitRequiredMessage]) {
-            me.status = kSettingsNoKernelAccessHint;
+            me.problem = kSettingsNoKernelAccessHint;
             [me.tableView reloadData];
             settings_tool_needs_exploit(me, me.tableView, @"Tendies Wallpapers", ^{
                 [weakSelf run:name work:work done:done];
             });
             return;
         }
-        me.status = ok ? message : (message ?: @"It didn't work. Check the log.");
+        if (ok) me.status = message;
+        else me.problem = message ?: @"It didn't work. Check the log.";
         if (done) done(ok, message);
+        [me.tableView reloadData];
+    });
+}
+
+// iOS 27. A step of its own: it needs a SpringBoard session, which the files
+// don't, and on some devices there is only one per launch.
+- (void)restartPosterBoard
+{
+    if (self.busy) return;
+    __weak typeof(self) weakSelf = self;
+    void (^askForAccess)(void) = ^{
+        typeof(self) me = weakSelf;
+        if (!me) return;
+        me.problem = kSettingsNoKernelAccessHint;
+        [me.tableView reloadData];
+        settings_tool_needs_exploit(me, me.tableView, @"Tendies Wallpapers", ^{ [weakSelf restartPosterBoard]; });
+    };
+    if (!settings_kernel_access_available()) { askForAccess(); return; }
+    self.busy = YES;
+    self.status = @"Restarting PosterBoard…";
+    [self.tableView reloadData];
+    settings_springboard_tool_async("Tendies", ^BOOL{ return tendies_restart_posterboard_in_session(); },
+                                    ^(BOOL ok, NSString *message) {
+        typeof(self) me = weakSelf;
+        if (!me) return;
+        me.busy = NO;
+        if ([message isEqualToString:kSettingsFullExploitRequiredMessage]) { askForAccess(); return; }
+        if (ok) me.status = @"PosterBoard restarted. The wallpapers are in the gallery now.";
+        else me.problem = message ?: @"It didn't work. Check the log.";
         [me.tableView reloadData];
     });
 }
@@ -97,10 +127,15 @@ typedef NS_ENUM(NSInteger, TDSection) {
         NSString *body = [NSString stringWithFormat:
             @"%lu wallpaper%@ added. Long-press the Lock Screen, tap +, and pick it from the gallery (Collections, or Photos for video wallpapers).%@",
             (unsigned long)count, count == 1 ? @"" : @"s",
-            message.length ? [@"\n\n" stringByAppendingString:message] : @""];
+            message.length ? [@"\n\n" stringByAppendingString:CyanideLocalized(message)] : @""];
         UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Wallpapers Installed" message:body
                                                              preferredStyle:UIAlertControllerStyleAlert];
-        [ac addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+        BOOL restart = file_access_applies();
+        if (restart) [ac addAction:[UIAlertAction actionWithTitle:@"Restart PosterBoard" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+            [weakSelf restartPosterBoard];
+        }]];
+        [ac addAction:[UIAlertAction actionWithTitle:restart ? @"Later" : @"OK"
+                                               style:restart ? UIAlertActionStyleCancel : UIAlertActionStyleDefault handler:nil]];
         [me presentViewController:ac animated:YES completion:nil];
     }];
 }
@@ -108,7 +143,9 @@ typedef NS_ENUM(NSInteger, TDSection) {
 - (void)removePaths:(NSArray<NSString *> *)paths title:(NSString *)title
 {
     UIAlertController *ac = [UIAlertController alertControllerWithTitle:title
-        message:@"Removes the wallpaper from the gallery and restarts PosterBoard. If it is your current Lock Screen, choose another one first. Apple's wallpapers aren't touched."
+        message:file_access_applies()
+            ? @"Removes the wallpaper. The gallery changes after PosterBoard restarts. If it is your current Lock Screen, choose another one first. Apple's wallpapers aren't touched."
+            : @"Removes the wallpaper from the gallery and restarts PosterBoard. If it is your current Lock Screen, choose another one first. Apple's wallpapers aren't touched."
         preferredStyle:UIAlertControllerStyleAlert];
     [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     __weak typeof(self) weakSelf = self;
@@ -122,6 +159,15 @@ typedef NS_ENUM(NSInteger, TDSection) {
 
 #pragma mark Table
 
+- (NSArray<NSString *> *)actions
+{
+    NSMutableArray *actions = [NSMutableArray arrayWithObject:@"Install .tendies Files…"];
+    // Also with nothing added: the last one may just have been removed.
+    if (file_access_applies()) [actions addObject:@"Restart PosterBoard"];
+    if (self.added.count) [actions addObject:@"Remove All Added"];
+    return actions;
+}
+
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView
 {
     return TDSectionCount;
@@ -129,22 +175,24 @@ typedef NS_ENUM(NSInteger, TDSection) {
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section
 {
-    if (section == TDSectionActions) return self.added.count ? 2 : 1;
+    if (section == TDSectionActions) return [self actions].count;
     return self.added.count ? (NSInteger)self.added.count : 1;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section
 {
-    return section == TDSectionAdded ? @"Added by Cyanide" : nil;
+    return section == TDSectionAdded ? CyanideLocalized(@"Added by Cyanide") : nil;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section
 {
     if (section == TDSectionActions) {
-        NSString *help = @"Adds .tendies wallpapers to the Lock Screen wallpaper gallery. PosterBoard restarts afterwards, so the Lock Screen may flash. Install a few at a time: PosterBoard gets slow with many custom wallpapers.";
-        return self.status.length ? [NSString stringWithFormat:@"%@\n\n%@", self.status, help] : help;
+        NSString *help = CyanideLocalized(file_access_applies()
+            ? @"Adds .tendies wallpapers to the Lock Screen wallpaper gallery. They show up after PosterBoard restarts: use Restart PosterBoard, or restart your device. A respring isn't enough. Install a few at a time: PosterBoard gets slow with many custom wallpapers."
+            : @"Adds .tendies wallpapers to the Lock Screen wallpaper gallery. PosterBoard restarts afterwards, so the Lock Screen may flash. Install a few at a time: PosterBoard gets slow with many custom wallpapers.");
+        return self.status.length ? [NSString stringWithFormat:@"%@\n\n%@", CyanideLocalized(self.status), help] : help;
     }
-    return self.added.count ? [@"Swipe a wallpaper to remove it.\n\n" stringByAppendingString:kTDCredit] : kTDCredit;
+    return self.added.count ? [CyanideLocalized(@"Swipe a wallpaper to remove it.\n\n") stringByAppendingString:CyanideLocalized(kTDCredit)] : CyanideLocalized(kTDCredit);
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath
@@ -152,14 +200,15 @@ typedef NS_ENUM(NSInteger, TDSection) {
     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
     UIListContentConfiguration *c = cell.defaultContentConfiguration;
     if (indexPath.section == TDSectionActions) {
-        BOOL import = indexPath.row == 0;
-        c.text = import ? @"Install .tendies Files…" : @"Remove All Added";
-        c.image = [UIImage systemImageNamed:import ? @"square.and.arrow.down" : @"trash"];
+        NSString *action = [self actions][indexPath.row];
+        BOOL remove = [action isEqualToString:@"Remove All Added"];
+        c.text = CyanideLocalized(action);
+        c.image = [UIImage systemImageNamed:remove ? @"trash" : indexPath.row == 0 ? @"square.and.arrow.down" : @"arrow.clockwise"];
         c.textProperties.color = self.busy ? UIColor.secondaryLabelColor
-                                           : (import ? self.view.tintColor : UIColor.systemRedColor);
+                                           : (remove ? UIColor.systemRedColor : self.view.tintColor);
         c.imageProperties.tintColor = c.textProperties.color;
     } else if (self.added.count == 0) {
-        c.text = @"None yet";
+        c.text = CyanideLocalized(@"None yet");
         c.textProperties.color = UIColor.secondaryLabelColor;
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
     } else {
@@ -180,8 +229,11 @@ typedef NS_ENUM(NSInteger, TDSection) {
 {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     if (indexPath.section != TDSectionActions || self.busy) return;
+    NSString *action = [self actions][indexPath.row];
     if (indexPath.row == 0) {
         [self pickFiles];
+    } else if ([action isEqualToString:@"Restart PosterBoard"]) {
+        [self restartPosterBoard];
     } else {
         [self removePaths:nil title:[NSString stringWithFormat:@"Remove %lu Wallpaper%@?",
                                      (unsigned long)self.added.count, self.added.count == 1 ? @"" : @"s"]];

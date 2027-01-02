@@ -8,8 +8,12 @@
 #import "PackageQueue.h"
 #import "PackageCatalog.h"
 #import "InstallProgressViewController.h"
+#import "PackageDetailViewController.h"
 #import "../LogTextView.h"
+#import "../LogViewController.h"
+#import "../Localization/CyanideLanguage.h"
 #import "../SettingsViewController.h"
+#import "../tweaks/RepoTweaks.h"
 
 typedef NS_ENUM(NSInteger, QueueReviewSection) {
     QueueReviewSectionInstall = 0,
@@ -23,11 +27,12 @@ typedef NS_ENUM(NSInteger, QueueReviewSection) {
 @property (nonatomic, strong) UIButton *confirmButton;
 @property (nonatomic, strong) UIButton *clearButton;
 @property (nonatomic, strong) UILabel *emptyLabel;
+@property (nonatomic, copy) NSArray<NSArray<Package *> *> *sections;
+@property (nonatomic, assign) BOOL queueIncludesHideHomeBar;
 @end
 
 static BOOL QueuePackageIsHideHomeBar(Package *pkg)
 {
-    if (pkg.kind == PackageInstallKindHideHomeBar) return YES;
     return pkg.kind == PackageInstallKindRepoTweak &&
            [pkg.repoTweakID isEqualToString:@"lightsaber.hide-homebar"];
 }
@@ -38,6 +43,12 @@ static BOOL QueuePackageIsHideHomeBar(Package *pkg)
 {
     [super viewDidLoad];
     self.title = @"Queue";
+    __weak typeof(self) weakSelf = self;
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
+        initWithBarButtonSystemItem:UIBarButtonSystemItemClose
+                      primaryAction:[UIAction actionWithHandler:^(UIAction *_) {
+        [weakSelf dismissViewControllerAnimated:YES completion:nil];
+    }]];
     self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
 
     self.tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStyleInsetGrouped];
@@ -60,7 +71,7 @@ static BOOL QueuePackageIsHideHomeBar(Package *pkg)
     [self.view addSubview:self.emptyLabel];
 
     [NSLayoutConstraint activateConstraints:@[
-        [self.tableView.topAnchor      constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
+        [self.tableView.topAnchor      constraintEqualToAnchor:self.view.topAnchor],
         [self.tableView.leadingAnchor  constraintEqualToAnchor:self.view.leadingAnchor],
         [self.tableView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
         [self.tableView.bottomAnchor   constraintEqualToAnchor:footer.topAnchor],
@@ -75,10 +86,10 @@ static BOOL QueuePackageIsHideHomeBar(Package *pkg)
         [self.emptyLabel.trailingAnchor constraintLessThanOrEqualToAnchor:self.view.trailingAnchor constant:-24.0],
     ]];
 
-    [[NSNotificationCenter defaultCenter] addObserver:self
-                                             selector:@selector(queueChanged:)
-                                                 name:PackageQueueDidChangeNotification
-                                               object:nil];
+    for (NSString *name in @[ PackageQueueDidChangeNotification, kSettingsActionsDidCompleteNotification,
+                              RepoTweaksDidRefreshNotification, RepoSourcesEnabledDidChangeNotification ]) {
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(queueChanged:) name:name object:nil];
+    }
 }
 
 - (void)dealloc
@@ -97,14 +108,7 @@ static BOOL QueuePackageIsHideHomeBar(Package *pkg)
     UIView *container = [[UIView alloc] init];
     container.backgroundColor = UIColor.systemGroupedBackgroundColor;
 
-    UIButtonConfiguration *confirmCfg = [UIButtonConfiguration filledButtonConfiguration];
-    confirmCfg.title = @"Confirm";
-    confirmCfg.cornerStyle = UIButtonConfigurationCornerStyleLarge;
-    confirmCfg.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey,id> *(NSDictionary<NSAttributedStringKey,id> *incoming) {
-        NSMutableDictionary *attrs = [incoming mutableCopy];
-        attrs[NSFontAttributeName] = [UIFont systemFontOfSize:17.0 weight:UIFontWeightSemibold];
-        return attrs;
-    };
+    UIButtonConfiguration *confirmCfg = CYMainButtonConfiguration(CyanideLocalized(@"Confirm"), NO);
     // self owns both buttons, and a button owns its action: a handler that
     // captured self strongly kept every Queue screen alive after it was
     // closed, still reloading itself on each queue-change notification.
@@ -116,7 +120,7 @@ static BOOL QueuePackageIsHideHomeBar(Package *pkg)
     [container addSubview:self.confirmButton];
 
     UIButtonConfiguration *clearCfg = [UIButtonConfiguration plainButtonConfiguration];
-    clearCfg.title = @"Clear Queue";
+    clearCfg.title = CyanideLocalized(@"Clear Queue");
     clearCfg.baseForegroundColor = UIColor.systemRedColor;
     clearCfg.titleTextAttributesTransformer = ^NSDictionary<NSAttributedStringKey,id> *(NSDictionary<NSAttributedStringKey,id> *incoming) {
         NSMutableDictionary *attrs = [incoming mutableCopy];
@@ -131,9 +135,9 @@ static BOOL QueuePackageIsHideHomeBar(Package *pkg)
 
     [NSLayoutConstraint activateConstraints:@[
         [self.confirmButton.topAnchor      constraintEqualToAnchor:container.topAnchor constant:8.0],
-        [self.confirmButton.leadingAnchor  constraintEqualToAnchor:container.leadingAnchor constant:16.0],
-        [self.confirmButton.trailingAnchor constraintEqualToAnchor:container.trailingAnchor constant:-16.0],
-        [self.confirmButton.heightAnchor   constraintEqualToConstant:50.0],
+        [self.confirmButton.leadingAnchor  constraintEqualToAnchor:container.safeAreaLayoutGuide.leadingAnchor constant:16.0],
+        [self.confirmButton.trailingAnchor constraintEqualToAnchor:container.safeAreaLayoutGuide.trailingAnchor constant:-16.0],
+        [self.confirmButton.heightAnchor   constraintEqualToConstant:kCYMainButtonHeight],
 
         [self.clearButton.topAnchor        constraintEqualToAnchor:self.confirmButton.bottomAnchor constant:2.0],
         [self.clearButton.centerXAnchor    constraintEqualToAnchor:container.centerXAnchor],
@@ -148,9 +152,11 @@ static BOOL QueuePackageIsHideHomeBar(Package *pkg)
 
 - (void)refreshUI
 {
+    [self rebuildSections];
     [self.tableView reloadData];
     [self updateHomeBarWarningHeader];
-    NSInteger count = [PackageQueue sharedQueue].pendingCount;
+    NSInteger count = [self packagesForSection:QueueReviewSectionInstall].count +
+                      [self packagesForSection:QueueReviewSectionUninstall].count;
     self.emptyLabel.hidden = (count > 0);
     self.tableView.hidden = (count == 0);
     self.confirmButton.enabled = (count > 0);
@@ -165,7 +171,7 @@ static BOOL QueuePackageIsHideHomeBar(Package *pkg)
         confirmTitle = @"Confirm";
     }
     UIButtonConfiguration *cfg = self.confirmButton.configuration;
-    cfg.title = confirmTitle;
+    cfg.title = CyanideLocalized(confirmTitle);
     self.confirmButton.configuration = cfg;
 }
 
@@ -207,11 +213,14 @@ static BOOL QueuePackageIsHideHomeBar(Package *pkg)
     body.numberOfLines = 0;
     [card addSubview:body];
 
+    NSLayoutConstraint *cardTrailing = [card.trailingAnchor constraintEqualToAnchor:container.safeAreaLayoutGuide.trailingAnchor constant:-16.0];
+    NSLayoutConstraint *cardBottom = [card.bottomAnchor constraintEqualToAnchor:container.bottomAnchor constant:-8.0];
+    cardTrailing.priority = cardBottom.priority = UILayoutPriorityRequired - 1;   // while the frame follows the table
     [NSLayoutConstraint activateConstraints:@[
         [card.topAnchor constraintEqualToAnchor:container.topAnchor constant:12.0],
-        [card.leadingAnchor constraintEqualToAnchor:container.leadingAnchor constant:16.0],
-        [card.trailingAnchor constraintEqualToAnchor:container.trailingAnchor constant:-16.0],
-        [card.bottomAnchor constraintEqualToAnchor:container.bottomAnchor constant:-8.0],
+        [card.leadingAnchor constraintEqualToAnchor:container.safeAreaLayoutGuide.leadingAnchor constant:16.0],
+        cardTrailing,
+        cardBottom,
 
         [icon.topAnchor constraintEqualToAnchor:card.topAnchor constant:14.0],
         [icon.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:14.0],
@@ -228,11 +237,21 @@ static BOOL QueuePackageIsHideHomeBar(Package *pkg)
         [body.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-12.0],
     ]];
 
-    CGSize size = [container systemLayoutSizeFittingSize:CGSizeMake(width, 0.0)
-                           withHorizontalFittingPriority:UILayoutPriorityRequired
-                                 verticalFittingPriority:UILayoutPriorityFittingSizeLevel];
-    container.frame = CGRectMake(0.0, 0.0, width, ceil(size.height));
     return container;
+}
+
+- (void)viewDidLayoutSubviews
+{
+    [super viewDidLayoutSubviews];
+    UIView *header = self.tableView.tableHeaderView;
+    CGFloat width = CGRectGetWidth(self.tableView.bounds);
+    if (!header || width <= 0.0) return;
+    CGFloat height = ceil([header systemLayoutSizeFittingSize:CGSizeMake(width, 0.0)
+                                withHorizontalFittingPriority:UILayoutPriorityRequired
+                                      verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height);
+    if (fabs(CGRectGetHeight(header.frame) - height) < 0.5 && fabs(CGRectGetWidth(header.frame) - width) < 0.5) return;
+    header.frame = CGRectMake(0.0, 0.0, width, height);
+    self.tableView.tableHeaderView = header;
 }
 
 - (void)updateHomeBarWarningHeader
@@ -242,11 +261,13 @@ static BOOL QueuePackageIsHideHomeBar(Package *pkg)
         return;
     }
     self.tableView.tableHeaderView = [self homeBarWarningHeaderView];
+    [self.view setNeedsLayout];
 }
 
 - (void)queueChanged:(NSNotification *)note
 {
-    [self refreshUI];
+    if (NSThread.isMainThread) [self refreshUI];
+    else dispatch_async(dispatch_get_main_queue(), ^{ [self refreshUI]; });
 }
 
 #pragma mark - Table
@@ -256,20 +277,38 @@ static BOOL QueuePackageIsHideHomeBar(Package *pkg)
     return QueueReviewSectionCount;
 }
 
-- (NSArray<Package *> *)reApplyPackages
+// Build all sections together. Row counts, cells and taps share this snapshot.
+- (void)rebuildSections
 {
-    if ([self queueIncludesHideHomeBar]) return @[];
+    PackageQueue *q = [PackageQueue sharedQueue];
+    NSArray *catalog = [PackageCatalog allPackages];
+    NSArray *installs = [[q queuedInstallsFromCatalog:catalog] copy];
+    NSArray *uninstalls = [q.queuedUninstalls copy];
+    self.queueIncludesHideHomeBar = NO;
+    for (Package *pkg in [installs arrayByAddingObjectsFromArray:uninstalls]) {
+        if (QueuePackageIsHideHomeBar(pkg)) {
+            self.queueIncludesHideHomeBar = YES;
+            break;
+        }
+    }
+    NSArray *active = self.queueIncludesHideHomeBar ? @[] :
+        [self reApplyPackagesFromCatalog:catalog installs:installs];
+    self.sections = @[installs, uninstalls, [active copy]];
+}
 
+- (NSArray<Package *> *)reApplyPackagesFromCatalog:(NSArray<Package *> *)catalog
+                                         installs:(NSArray<Package *> *)installs
+{
     PackageQueue *q = [PackageQueue sharedQueue];
     NSMutableArray<Package *> *out = [NSMutableArray array];
-    for (Package *p in [PackageCatalog allPackages]) {
+    for (Package *p in catalog) {
         if (!p.isInstalled) continue;
         if ([q intentForPackage:p] != PackageQueueIntentNone) continue;
         [out addObject:p];
     }
 
     BOOL hasRepoTweakUsingQL = NO;
-    for (Package *p in q.queuedInstalls) {
+    for (Package *p in installs) {
         if (p.kind == PackageInstallKindRepoTweak && p.repoTweakUsesQuickLoader) {
             hasRepoTweakUsingQL = YES;
             break;
@@ -296,25 +335,7 @@ static BOOL QueuePackageIsHideHomeBar(Package *pkg)
 
 - (NSArray<Package *> *)packagesForSection:(NSInteger)section
 {
-    PackageQueue *q = [PackageQueue sharedQueue];
-    switch ((QueueReviewSection)section) {
-        case QueueReviewSectionInstall:   return q.queuedInstalls;
-        case QueueReviewSectionUninstall: return q.queuedUninstalls;
-        case QueueReviewSectionReApply:   return [self reApplyPackages];
-        case QueueReviewSectionCount:     return @[];
-    }
-    return @[];
-}
-
-- (BOOL)queueIncludesHideHomeBar
-{
-    for (Package *pkg in [PackageQueue sharedQueue].queuedInstalls) {
-        if (QueuePackageIsHideHomeBar(pkg)) return YES;
-    }
-    for (Package *pkg in [PackageQueue sharedQueue].queuedUninstalls) {
-        if (QueuePackageIsHideHomeBar(pkg)) return YES;
-    }
-    return NO;
+    return (NSUInteger)section < self.sections.count ? self.sections[section] : @[];
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section
@@ -334,23 +355,17 @@ static BOOL QueuePackageIsHideHomeBar(Package *pkg)
     NSString *label;
     switch ((QueueReviewSection)section) {
         case QueueReviewSectionInstall:
-            if (allSameKind && commonKind == PackageInstallKindNanoRegistry) label = @"Apply";
-            else if (allSameKind && commonKind == PackageInstallKindCallRecordingSound) label = @"Silence";
-            else if (allSameKind && commonKind == PackageInstallKindHideHomeBar) label = @"Hide";
-            else if (allSameKind && commonKind == PackageInstallKindRepoTweak) label = @"Install";
+            if (allSameKind && commonKind == PackageInstallKindRepoTweak) label = @"Install";
             else label = @"Activate";
             break;
         case QueueReviewSectionUninstall:
-            if (allSameKind && commonKind == PackageInstallKindNanoRegistry) label = @"Remove";
-            else if (allSameKind && commonKind == PackageInstallKindCallRecordingSound) label = @"Restore";
-            else if (allSameKind && commonKind == PackageInstallKindHideHomeBar) label = @"Restore";
-            else if (allSameKind && commonKind == PackageInstallKindRepoTweak) label = @"Remove";
+            if (allSameKind && commonKind == PackageInstallKindRepoTweak) label = @"Remove";
             else label = @"Deactivate";
             break;
         case QueueReviewSectionReApply: label = @"Already Active"; break;
         default: return nil;
     }
-    return [NSString stringWithFormat:@"%@  ·  %ld", label, (long)list.count];
+    return [NSString stringWithFormat:@"%@  ·  %ld", CyanideLocalized(label), (long)list.count];
 }
 
 - (UIView *)tableView:(UITableView *)tableView viewForHeaderInSection:(NSInteger)section
@@ -369,10 +384,10 @@ static BOOL QueuePackageIsHideHomeBar(Package *pkg)
     switch ((QueueReviewSection)section) {
         case QueueReviewSectionInstall:
             if (![self queueIncludesHideHomeBar]) return nil;
-            return @"Hide Home Bar must run by itself because it edits the system home-indicator asset and then needs a respring. Run it alone first, then apply other tweaks after the respring.";
+            return CyanideLocalized(@"Hide Home Bar must run by itself because it edits the system home-indicator asset and then needs a respring. Run it alone first, then apply other tweaks after the respring.");
         case QueueReviewSectionReApply:
-            if ([self reApplyPackages].count == 0) return nil;
-            return @"These are already installed, not new pending changes. Confirming re-runs the chain so RemoteCall-backed tweaks come back after a force-quit. To stop one from running, deactivate it from the Packages tab, or use Reset All Packages in Settings → Quick Actions.";
+            if ([self packagesForSection:QueueReviewSectionReApply].count == 0) return nil;
+            return CyanideLocalized(@"Already active, so Confirm leaves them alone. To apply them again too, tap Re-apply All in Packages.");
         default:
             return nil;
     }
@@ -414,42 +429,20 @@ static BOOL QueuePackageIsHideHomeBar(Package *pkg)
     switch (s) {
         case QueueReviewSectionInstall:
             switch (pkg.kind) {
-                case PackageInstallKindNanoRegistry:
-                    cell.detailTextLabel.text = @"Pending override apply";
-                    cell.detailTextLabel.textColor = self.view.tintColor;
-                    break;
-                case PackageInstallKindCallRecordingSound:
-                    cell.detailTextLabel.text = @"Pending sound silence";
-                    cell.detailTextLabel.textColor = UIColor.systemOrangeColor;
-                    break;
-                case PackageInstallKindHideHomeBar:
-                    cell.detailTextLabel.text = @"Runs alone; respring required";
-                    cell.detailTextLabel.textColor = UIColor.systemOrangeColor;
-                    break;
                 case PackageInstallKindRepoTweak:
                     cell.detailTextLabel.text = @"Install pending";
                     cell.detailTextLabel.textColor = UIColor.systemGreenColor;
                     break;
                 default:
-                    cell.detailTextLabel.text = @"Activation pending";
+                    // On and applied: only queued again.
+                    cell.detailTextLabel.text = pkg.isInstalled && settings_tweak_is_applied(pkg.enabledKey)
+                        ? @"Active; will be applied again" : @"Activation pending";
                     cell.detailTextLabel.textColor = UIColor.systemGreenColor;
                     break;
             }
             break;
         case QueueReviewSectionUninstall:
             switch (pkg.kind) {
-                case PackageInstallKindNanoRegistry:
-                    cell.detailTextLabel.text = @"Pending override remove";
-                    cell.detailTextLabel.textColor = UIColor.systemRedColor;
-                    break;
-                case PackageInstallKindCallRecordingSound:
-                    cell.detailTextLabel.text = @"Pending sound restore";
-                    cell.detailTextLabel.textColor = UIColor.systemGreenColor;
-                    break;
-                case PackageInstallKindHideHomeBar:
-                    cell.detailTextLabel.text = @"Pending respring restore";
-                    cell.detailTextLabel.textColor = UIColor.systemGreenColor;
-                    break;
                 case PackageInstallKindRepoTweak:
                     cell.detailTextLabel.text = @"Removal pending";
                     cell.detailTextLabel.textColor = UIColor.systemRedColor;
@@ -461,10 +454,7 @@ static BOOL QueuePackageIsHideHomeBar(Package *pkg)
             }
             break;
         case QueueReviewSectionReApply:
-            cell.detailTextLabel.text =
-                [pkg.enabledKey isEqualToString:kSettingsSBCEnabled]
-                    ? @"Enabled; will apply"
-                    : @"Active; will refresh";
+            cell.detailTextLabel.text = @"Active";
             cell.detailTextLabel.textColor = UIColor.secondaryLabelColor;
             break;
         default:
@@ -474,10 +464,102 @@ static BOOL QueuePackageIsHideHomeBar(Package *pkg)
     cell.detailTextLabel.font = [UIFont systemFontOfSize:12.0];
     UIColor *queueIconColor = (s == QueueReviewSectionReApply) ? UIColor.tertiaryLabelColor : CYSpectrumColor((NSUInteger)indexPath.row);
     cell.imageView.image = CYIconBadgeImage(pkg.symbolName, queueIconColor, 32.0);
-    cell.selectionStyle = UITableViewCellSelectionStyleNone;
-    cell.accessoryView = nil;
-    cell.accessoryType = UITableViewCellAccessoryNone;
+    cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+    cell.accessoryView = [self canApplyAlone:pkg] ? [self applyAloneAccessoryForPackage:pkg] : nil;
+    cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     return cell;
+}
+
+// Repo tweaks share one QuickLoader stage, so only the built-in ones can run
+// by themselves.
+- (BOOL)canApplyAlone:(Package *)pkg
+{
+    return pkg.kind == PackageInstallKindToggle && pkg.enabledKey.length > 0;
+}
+
+// A play button next to the usual arrow (an accessory view replaces it).
+- (UIView *)applyAloneAccessoryForPackage:(Package *)pkg
+{
+    __weak typeof(self) weakSelf = self;
+    UIButton *play = [UIButton systemButtonWithPrimaryAction:[UIAction actionWithHandler:^(UIAction *_) {
+        [weakSelf confirmApplyOnly:pkg];
+    }]];
+    UIImageSymbolConfiguration *size = [UIImageSymbolConfiguration configurationWithPointSize:22.0];
+    [play setImage:[UIImage systemImageNamed:@"play.circle" withConfiguration:size] forState:UIControlStateNormal];
+    play.accessibilityLabel = CyanideLocalized(@"Apply Now");
+    play.frame = CGRectMake(0.0, 0.0, 44.0, 44.0);
+
+    UIImageView *arrow = [[UIImageView alloc] initWithImage:
+        [UIImage systemImageNamed:@"chevron.forward"
+                withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:13.0 weight:UIImageSymbolWeightSemibold]]];
+    arrow.tintColor = UIColor.tertiaryLabelColor;
+    arrow.contentMode = UIViewContentModeCenter;
+    arrow.frame = CGRectMake(46.0, 0.0, 14.0, 44.0);
+
+    UIView *box = [[UIView alloc] initWithFrame:CGRectMake(0.0, 0.0, 60.0, 44.0)];
+    [box addSubview:play];
+    [box addSubview:arrow];
+    return box;
+}
+
+- (void)confirmApplyOnly:(Package *)pkg
+{
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:pkg.name
+                                                                message:@"Apply only this tweak now? The rest of the queue stays as it is."
+                                                         preferredStyle:UIAlertControllerStyleAlert];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    __weak typeof(self) weakSelf = self;
+    UIAlertAction *apply = [UIAlertAction actionWithTitle:@"Apply Now" style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
+        [weakSelf applyOnly:pkg];
+    }];
+    [ac addAction:apply];
+    ac.preferredAction = apply;
+    [self presentViewController:ac animated:YES completion:nil];
+}
+
+- (void)applyOnly:(Package *)pkg
+{
+    if ([PackageQueue sharedQueue].isCommitting || settings_run_in_flight()) {
+        [self presentInstallStillRunningAlert];
+        return;
+    }
+    InstallProgressViewController *vc = [[InstallProgressViewController alloc] init];
+    vc.keepsQueueOpen = YES;
+    [self continueWithProgress:vc commit:^BOOL{
+        log_user("[INSTALLER] ── Applying only %s ──\n", pkg.name.UTF8String);
+        return [[PackageQueue sharedQueue] commitOnlyPackage:pkg];
+    }];
+}
+
+// The run takes the place of the queue in the same sheet.
+- (void)continueWithProgress:(InstallProgressViewController *)progress commit:(BOOL (^)(void))commit
+{
+    UINavigationController *nav = self.navigationController;
+    if (nav.topViewController != self) return;
+    CYFadeToChanges(nav.view, ^{ [nav pushViewController:progress animated:NO]; }, ^{
+        if (commit()) return;
+        // Lost a race with another commit: don't leave a progress screen
+        // spinning for a run it isn't attached to.
+        log_restore_sheet(progress);
+        [nav popToViewController:self animated:NO];
+        [self presentInstallStillRunningAlert];
+    });
+}
+
+// A tweak with its own settings opens them; one without opens its package
+// page. Pushed here rather than in the Settings tab, so Back returns to the
+// queue whichever tab it was opened from.
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath
+{
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    NSArray<Package *> *packages = [self packagesForSection:indexPath.section];
+    if (indexPath.row >= (NSInteger)packages.count) return;
+
+    Package *pkg = packages[indexPath.row];
+    UIViewController *page = pkg.settingsSection != NSIntegerMax && !pkg.isInstallDisabled
+        ? [[SettingsViewController alloc] initWithUnderlyingSection:pkg.settingsSection bundleTitle:pkg.name]
+        : [[PackageDetailViewController alloc] initWithPackage:pkg];
+    [self.navigationController pushViewController:page animated:YES];
 }
 
 - (UISwipeActionsConfiguration *)tableView:(UITableView *)tableView
@@ -494,7 +576,7 @@ static BOOL QueuePackageIsHideHomeBar(Package *pkg)
 
     Package *pkg = packages[indexPath.row];
     UIContextualAction *remove = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive
-                                                                         title:@"Remove"
+                                                                         title:CyanideLocalized(@"Remove")
                                                                        handler:^(UIContextualAction * _Nonnull action, __kindof UIView * _Nonnull sourceView, void (^ _Nonnull completionHandler)(BOOL)) {
         [[PackageQueue sharedQueue] removePackage:pkg];
         completionHandler(YES);
@@ -506,23 +588,11 @@ static BOOL QueuePackageIsHideHomeBar(Package *pkg)
 
 - (void)didTapConfirm
 {
-    if ([PackageQueue sharedQueue].pendingCount == 0) return;
-    NSInteger count = [PackageQueue sharedQueue].pendingCount;
-    BOOL includesHideHomeBar = NO;
-    for (Package *pkg in [PackageQueue sharedQueue].queuedInstalls) {
-        if (QueuePackageIsHideHomeBar(pkg)) {
-            includesHideHomeBar = YES;
-            break;
-        }
-    }
-    if (!includesHideHomeBar) {
-        for (Package *pkg in [PackageQueue sharedQueue].queuedUninstalls) {
-            if (QueuePackageIsHideHomeBar(pkg)) {
-                includesHideHomeBar = YES;
-                break;
-            }
-        }
-    }
+    [self refreshUI];
+    NSInteger count = [self packagesForSection:QueueReviewSectionInstall].count +
+                      [self packagesForSection:QueueReviewSectionUninstall].count;
+    if (count == 0) return;
+    BOOL includesHideHomeBar = self.queueIncludesHideHomeBar;
     if (includesHideHomeBar && count > 1) {
         UIAlertController *ac = [UIAlertController
             alertControllerWithTitle:@"Run Hide Home Bar Alone"
@@ -544,17 +614,9 @@ static BOOL QueuePackageIsHideHomeBar(Package *pkg)
 
     InstallProgressViewController *vc = [[InstallProgressViewController alloc] init];
     vc.promptsForHideHomeBarRespring = includesHideHomeBar;
-    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
-    nav.modalPresentationStyle = UIModalPresentationAutomatic;
-    [self presentViewController:nav animated:YES completion:^{
+    [self continueWithProgress:vc commit:^BOOL{
         log_user("[INSTALLER] ── Applying %ld pending change(s) ──\n", (long)count);
-        if (![[PackageQueue sharedQueue] commit]) {
-            // Lost a race with another commit: don't leave a progress
-            // screen spinning for a run it isn't attached to.
-            [nav dismissViewControllerAnimated:YES completion:^{
-                [self presentInstallStillRunningAlert];
-            }];
-        }
+        return [[PackageQueue sharedQueue] commit];
     }];
 }
 
@@ -571,11 +633,12 @@ static BOOL QueuePackageIsHideHomeBar(Package *pkg)
 {
     if ([PackageQueue sharedQueue].pendingCount == 0) return;
         UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Clear Queue?"
-                                                                message:@"Discard all pending activation / deactivation changes."
+                                                                message:@"Active tweaks stay on. Tweaks waiting for activation are switched off, and planned deactivations are dropped."
                                                          preferredStyle:UIAlertControllerStyleAlert];
     [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     [ac addAction:[UIAlertAction actionWithTitle:@"Clear" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *_) {
         [[PackageQueue sharedQueue] clear];
+        [self dismissViewControllerAnimated:YES completion:nil];
     }]];
     [self presentViewController:ac animated:YES completion:nil];
 }

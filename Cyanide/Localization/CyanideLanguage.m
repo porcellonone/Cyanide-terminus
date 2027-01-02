@@ -17,11 +17,12 @@ static NSArray<NSDictionary *> *gPatterns;
 
 NSArray<NSString *> *CyanideLanguageSupportedCodes(void) {
     return @[ CyanideLanguageEnglish, CyanideLanguageSimplifiedChinese, @"de", @"fr",
-               @"es", @"it", @"ja", @"ko", @"pl", @"pt-BR", @"ru", @"th", @"tr", @"vi", @"ar" ];
+               @"es", @"it", @"ja", @"ko", @"pl", @"cs", @"pt-BR", @"ru", @"th", @"tr",
+               @"vi", @"ar" ];
 }
 
 static BOOL CyanideLanguageIsSupported(NSString *code) {
-    return [CyanideLanguageSupportedCodes() containsObject:code];
+    return [code isKindOfClass:NSString.class] && [CyanideLanguageSupportedCodes() containsObject:code];
 }
 
 NSString *CyanideLanguageNativeName(NSString *code) {
@@ -34,6 +35,7 @@ NSString *CyanideLanguageNativeName(NSString *code) {
     if ([code isEqualToString:@"ja"]) return @"日本語";
     if ([code isEqualToString:@"ko"]) return @"한국어";
     if ([code isEqualToString:@"pl"]) return @"Polski";
+    if ([code isEqualToString:@"cs"]) return @"Čeština";
     if ([code isEqualToString:@"pt-BR"]) return @"Português (Brasil)";
     if ([code isEqualToString:@"ru"]) return @"Русский";
     if ([code isEqualToString:@"th"]) return @"ไทย";
@@ -60,6 +62,7 @@ NSString *CyanideLanguageSystemCode(void) {
         if ([preferred hasPrefix:@"ja"]) return @"ja";
         if ([preferred hasPrefix:@"ko"]) return @"ko";
         if ([preferred hasPrefix:@"pl"]) return @"pl";
+        if ([preferred hasPrefix:@"cs"]) return @"cs";
         if ([preferred hasPrefix:@"pt"]) return @"pt-BR";
         if ([preferred hasPrefix:@"ru"]) return @"ru";
         if ([preferred hasPrefix:@"th"]) return @"th";
@@ -70,15 +73,14 @@ NSString *CyanideLanguageSystemCode(void) {
     return CyanideLanguageEnglish;
 }
 
+NSString *CyanideLanguageOverride(void) {
+    id stored = [NSUserDefaults.standardUserDefaults objectForKey:CyanideLanguagePreferenceKey];
+    return CyanideLanguageIsSupported(stored) ? stored : nil;
+}
+
 NSString *CyanideLanguageCurrentCode(void) {
     if (gLanguageCode.length) return gLanguageCode;
-    NSString *stored = [[NSUserDefaults standardUserDefaults]
-                        stringForKey:CyanideLanguagePreferenceKey];
-    if (CyanideLanguageIsSupported(stored)) {
-        gLanguageCode = [stored copy];
-    } else {
-        gLanguageCode = [CyanideLanguageSystemCode() copy];
-    }
+    gLanguageCode = [(CyanideLanguageOverride() ?: CyanideLanguageSystemCode()) copy];
     return gLanguageCode;
 }
 
@@ -120,7 +122,20 @@ static void CyanideLanguageReload(void) {
           code, (unsigned long)gStrings.count, (unsigned long)gPatterns.count);
 }
 
+static _Thread_local BOOL displayingVerbatim;
+
+void CyanideDisplayVerbatim(void (^display)(void)) {
+    BOOL previous = displayingVerbatim;
+    displayingVerbatim = YES;
+    @try {
+        display();
+    } @finally {
+        displayingVerbatim = previous;
+    }
+}
+
 NSString *CyanideLocalized(NSString *english) {
+    if (displayingVerbatim) return english;
     if (![english isKindOfClass:NSString.class] || english.length == 0) return english;
     if (gStrings.count == 0) return english;
     NSString *exact = gStrings[english];
@@ -150,16 +165,16 @@ BOOL CyanideStringMatchesEnglish(NSString *actual, NSString *english) {
 }
 
 NSString *CyanideLanguageDisplayName(void) {
-    NSString *stored = [[NSUserDefaults standardUserDefaults]
-                        stringForKey:CyanideLanguagePreferenceKey];
-    if (CyanideLanguageIsSupported(stored)) return CyanideLanguageNativeName(stored);
+    NSString *stored = CyanideLanguageOverride();
+    if (stored) return CyanideLanguageNativeName(stored);
     return [NSString stringWithFormat:@"%@ (%@)",
             CyanideLocalized(@"Follow System"), CyanideLanguageSystemName()];
 }
 
 void CyanideLanguageSetCode(NSString *code) {
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-    if (CyanideLanguageIsSupported(code)) {
+    if (code && !CyanideLanguageIsSupported(code)) return;
+    if (code) {
         [defaults setObject:code forKey:CyanideLanguagePreferenceKey];
     } else {
         [defaults removeObjectForKey:CyanideLanguagePreferenceKey];

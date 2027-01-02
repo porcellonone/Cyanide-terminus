@@ -15,7 +15,7 @@
 #import "../SettingsViewController.h"
 #import "../tweaks/RepoTweaks.h"
 #import "../tweaks/QuickLoader.h"
-#import "MainTabBarController.h"
+#import "../ios27_availability.h"
 
 @interface Package ()
 @property (nonatomic, readwrite, copy) NSString *symbolName;
@@ -73,6 +73,13 @@ static NSArray<NSDictionary *> *sources_tweaks_for_url(NSString *url)
     return out;
 }
 
+// The repo's own version limits, then what Cyanide can't run on this iOS yet.
+static NSString *sources_unsupported_reason(NSString *url, NSDictionary *tweak)
+{
+    NSString *nativeKey = repotweaks_native_enabled_key(url, sources_string_or_empty(tweak[@"id"]));
+    return repotweaks_unsupported_reason(tweak) ?: ios27_unavailable_key(nativeKey ?: kSettingsQuickLoaderEnabled);
+}
+
 static Package *sources_package_for_tweak(NSString *url, NSDictionary *tweak)
 {
     NSDictionary *repo = sources_repo_for_url(url);
@@ -91,7 +98,7 @@ static Package *sources_package_for_tweak(NSString *url, NSDictionary *tweak)
     if (tweakAuthor.length > 0) pkg.author = tweakAuthor;
     NSString *symbol = sources_string_or_empty(tweak[@"symbol"]);
     if (symbol.length > 0) pkg.symbolName = symbol;
-    NSString *unsupportedReason = repotweaks_unsupported_reason(tweak);
+    NSString *unsupportedReason = sources_unsupported_reason(url, tweak);
     if (unsupportedReason.length > 0) {
         pkg.installDisabledReason = unsupportedReason;
         pkg.unstableWarning = unsupportedReason;
@@ -103,7 +110,7 @@ static Package *sources_package_for_tweak(NSString *url, NSDictionary *tweak)
 
 static BOOL sources_tweak_has_update(NSString *url, NSDictionary *tweak)
 {
-    if (repotweaks_unsupported_reason(tweak).length > 0) return NO;
+    if (sources_unsupported_reason(url, tweak).length > 0) return NO;
     NSString *tweakID = sources_string_or_empty(tweak[@"id"]);
     if (tweakID.length == 0) return NO;
     NSString *installed = [NSUserDefaults.standardUserDefaults stringForKey:repotweaks_installed_version_key(url, tweakID)];
@@ -190,11 +197,6 @@ static UIColor *category_color(NSString *cat)
     NSDictionary *repo = sources_repo_for_url(self.repoURL);
     NSString *name = sources_string_or_empty(repo[@"repoName"]);
     self.title = name.length ? name : @"Source";
-    // Big title on the drill-down too, aligned with the root's inset. The jump
-    // that used to happen here is fixed in CYNavigationBar: the leading margin is
-    // now constant across root and pushed screens, so the large title keeps its
-    // 20pt padding through the push instead of snapping left.
-    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeAlways;
     self.tableView.rowHeight = UITableViewAutomaticDimension;
     self.tableView.estimatedRowHeight = 68.0;
 }
@@ -225,8 +227,8 @@ static UIColor *category_color(NSString *cat)
     config.textProperties.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightSemibold];
     NSString *version = sources_string_or_empty(tweak[@"version"]);
     NSString *desc = sources_string_or_empty(tweak[@"description"]);
-    NSString *unsupportedReason = repotweaks_unsupported_reason(tweak);
-    NSString *compatibility = unsupportedReason.length ? unsupportedReason : repotweaks_compatibility_note(tweak);
+    NSString *unsupportedReason = sources_unsupported_reason(self.repoURL, tweak);
+    NSString *compatibility = CyanideLocalized(unsupportedReason.length ? unsupportedReason : repotweaks_compatibility_note(tweak));
     Package *pkg = sources_package_for_tweak(self.repoURL, tweak);
     BOOL installed = pkg.isInstalled;
     BOOL disabledForInstall = unsupportedReason.length > 0 && !installed;
@@ -235,9 +237,9 @@ static UIColor *category_color(NSString *cat)
         config.textProperties.color = UIColor.secondaryLabelColor;
     }
     if (installed && unsupportedReason.length && desc.length) {
-        config.secondaryText = [NSString stringWithFormat:@"Installed, unsupported here · %@ · %@", unsupportedReason, desc];
+        config.secondaryText = [NSString stringWithFormat:CyanideLocalized(@"Installed, unsupported here · %@ · %@"), CyanideLocalized(unsupportedReason), desc];
     } else if (installed && unsupportedReason.length) {
-        config.secondaryText = [NSString stringWithFormat:@"Installed, unsupported here · %@", unsupportedReason];
+        config.secondaryText = [NSString stringWithFormat:CyanideLocalized(@"Installed, unsupported here · %@"), CyanideLocalized(unsupportedReason)];
     } else if (version.length && compatibility.length && desc.length) {
         config.secondaryText = [NSString stringWithFormat:@"v%@ · %@ · %@", version, compatibility, desc];
     } else if (version.length && compatibility.length) {
@@ -332,6 +334,9 @@ static UIColor *category_color(NSString *cat)
 @property (nonatomic, copy) NSArray<NSString *> *urls;
 @property (nonatomic, copy) NSArray<NSString *> *categories;
 @property (nonatomic, copy) NSDictionary<NSString *, NSArray<Package *> *> *packagesByCategory;
+@property (nonatomic, strong) UIBarButtonItem *addButton;
+@property (nonatomic, strong) UIBarButtonItem *refreshButton;
+@property (nonatomic, strong) UIBarButtonItem *refreshingItem;
 @end
 
 @implementation SourcesViewController
@@ -341,18 +346,21 @@ static UIColor *category_color(NSString *cat)
     [super viewDidLoad];
     self.title = @"Sources";
     self.navigationItem.title = @"Sources";
-    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeAlways;
-    self.navigationController.navigationBar.prefersLargeTitles = YES;
+    CYUseTabTitle(self);
     self.tableView.rowHeight = UITableViewAutomaticDimension;
     self.tableView.estimatedRowHeight = 72.0;
 
-    UIBarButtonItem *add = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAdd
-                                                                         target:self
-                                                                         action:@selector(addSource)];
-    UIBarButtonItem *refresh = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemRefresh
-                                                                             target:self
-                                                                             action:@selector(refreshAll)];
-    self.navigationItem.rightBarButtonItems = @[add, refresh];
+    self.addButton = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAdd
+                                                                   target:self
+                                                                   action:@selector(addSource)];
+    self.refreshButton = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemRefresh
+                                                                       target:self
+                                                                       action:@selector(refreshAll)];
+    UIActivityIndicatorView *spinner =
+        [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
+    spinner.accessibilityLabel = CyanideLocalized(@"Refreshing sources…");
+    [spinner startAnimating];
+    self.refreshingItem = [[UIBarButtonItem alloc] initWithCustomView:spinner];
 
     UIRefreshControl *rc = [[UIRefreshControl alloc] init];
     [rc addTarget:self action:@selector(pullToRefresh) forControlEvents:UIControlEventValueChanged];
@@ -401,10 +409,16 @@ static UIColor *category_color(NSString *cat)
 
 - (void)pullToRefresh
 {
-    [self.refreshControl endRefreshing];
-    MainTabBarController *tab = (MainTabBarController *)self.tabBarController;
-    if ([tab respondsToSelector:@selector(showRefreshBanner)]) [tab showRefreshBanner];
     [self refreshAllSourcesReportingErrors];
+}
+
+// A refresh turns the button into a spinner, also one that started by itself.
+// Pulling the list down has its own.
+- (void)updateRefreshButton
+{
+    BOOL spins = repotweaks_refreshing_all_sources() && !self.refreshControl.refreshing;
+    NSArray<UIBarButtonItem *> *items = @[self.addButton, spins ? self.refreshingItem : self.refreshButton];
+    if (![self.navigationItem.rightBarButtonItems isEqualToArray:items]) self.navigationItem.rightBarButtonItems = items;
 }
 
 - (void)sourcesDidRefresh:(NSNotification *)note
@@ -424,6 +438,7 @@ static UIColor *category_color(NSString *cat)
     self.urls = sources_urls();
     [self refreshCategories];
     [self.tableView reloadData];
+    [self updateRefreshButton];
 }
 
 - (void)refreshCategories
@@ -447,8 +462,7 @@ static UIColor *category_color(NSString *cat)
 {
     JSTweakDocsViewController *docs = [[JSTweakDocsViewController alloc] init];
     docs.docsMode = mode;
-    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:docs];
-    nav.navigationBar.barStyle = UIBarStyleBlack;
+    UINavigationController *nav = [[CYNavigationController alloc] initWithRootViewController:docs];
     nav.modalPresentationStyle = UIModalPresentationPageSheet;
     [self presentViewController:nav animated:YES completion:nil];
 }
@@ -470,7 +484,7 @@ static UIColor *category_color(NSString *cat)
     config.imageProperties.reservedLayoutSize = CGSizeMake(32.0, 32.0);
     config.imageProperties.maximumSize = CGSizeMake(32.0, 32.0);
     config.imageToTextPadding = 12.0;
-    config.text = cat;
+    config.text = CyanideLocalized(cat);
     config.textProperties.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightSemibold];
     config.secondaryText = CyanideLocalized([NSString stringWithFormat:@"%lu package%@",
                                              (unsigned long)count, count == 1 ? @"" : @"s"]);
@@ -508,12 +522,12 @@ static UIColor *category_color(NSString *cat)
 
     if (row == 0) {
         config.image = CYIconBadgeImage(@"hammer.fill", UIColor.systemOrangeColor, 32.0);
-        config.text = @"Build Your Own JS Tweak";
-        config.secondaryText = @"Write scripts, declare parameters, use the RemoteCall API";
+        config.text = CyanideLocalized(@"Build Your Own JS Tweak");
+        config.secondaryText = CyanideLocalized(@"Write scripts, declare parameters, use the RemoteCall API");
     } else {
         config.image = CYIconBadgeImage(@"server.rack", UIColor.systemIndigoColor, 32.0);
-        config.text = @"Set Up a Tweak Repository";
-        config.secondaryText = @"Host a JSON feed on GitHub Pages or any HTTPS server";
+        config.text = CyanideLocalized(@"Set Up a Tweak Repository");
+        config.secondaryText = CyanideLocalized(@"Host a JSON feed on GitHub Pages or any HTTPS server");
     }
 
     cell.contentConfiguration = config;
@@ -555,21 +569,23 @@ static UIColor *category_color(NSString *cat)
     NSArray<NSString *> *urls = sources_urls();
     if (urls.count == 0) return;
 
-    MainTabBarController *tab = (MainTabBarController *)self.tabBarController;
-    if ([tab respondsToSelector:@selector(showRefreshBanner)]) [tab showRefreshBanner];
     [self refreshAllSourcesReportingErrors];
 }
 
-// Only a refresh the user asked for reports per-source errors; the
-// background refresh at launch shows the banner and nothing else.
+// Only a refresh the user asked for reports errors in an alert; after the
+// background refresh the list marks the sources that failed.
 - (void)refreshAllSourcesReportingErrors
 {
     __weak typeof(self) weakSelf = self;
     repotweaks_refresh_all_sources(^(RepoTweaksRefreshStatus status, NSArray<NSString *> *messages) {
-        if (status != RepoTweaksRefreshStatusSuccess && messages.count > 0) {
+        [weakSelf.refreshControl endRefreshing];
+        [weakSelf updateRefreshButton];
+        BOOL inFront = weakSelf.viewIfLoaded.window && !weakSelf.presentedViewController && !weakSelf.tabBarController.presentedViewController;
+        if (inFront && status != RepoTweaksRefreshStatusSuccess && messages.count > 0) {
             [weakSelf presentError:[messages componentsJoinedByString:@"\n"]];
         }
     });
+    [self updateRefreshButton];
 }
 
 - (void)presentError:(NSString *)message
@@ -606,8 +622,8 @@ static UIColor *category_color(NSString *cat)
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section
 {
     if (section == SourcesSectionRepos) {
-        if (self.urls.count == 0) return @"No sources added yet. Tap + to add an HTTPS RepoTweaks JSON URL.";
-        return @"Swipe left to remove a source.";
+        if (self.urls.count == 0) return CyanideLocalized(@"No sources added yet. Tap + to add an HTTPS RepoTweaks JSON URL.");
+        return CyanideLocalized(@"Swipe left to remove a source.");
     }
     return nil;
 }
@@ -641,8 +657,16 @@ static UIColor *category_color(NSString *cat)
     NSDirectionalEdgeInsets m = config.directionalLayoutMargins;
     m.top = 10.0; m.bottom = 10.0;
     config.directionalLayoutMargins = m;
+    NSString *unavailable = ios27_unavailable_key(kSettingsQuickLoaderEnabled);
+    if (unavailable) {
+        config.image = CYIconBadgeImage(@"bolt.fill", UIColor.systemGrayColor, 32.0);
+        config.textProperties.color = UIColor.tertiaryLabelColor;
+        config.secondaryText = CyanideLocalized(unavailable);
+        config.secondaryTextProperties.color = UIColor.tertiaryLabelColor;
+    }
     cell.contentConfiguration = config;
-    cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+    cell.accessoryType = unavailable ? UITableViewCellAccessoryNone : UITableViewCellAccessoryDisclosureIndicator;
+    cell.userInteractionEnabled = unavailable == nil;
     return cell;
 }
 
@@ -668,7 +692,7 @@ static UIColor *category_color(NSString *cat)
     config.imageProperties.reservedLayoutSize = CGSizeMake(32.0, 32.0);
     config.imageProperties.maximumSize = CGSizeMake(32.0, 32.0);
     config.imageToTextPadding = 12.0;
-    config.text = repoName.length ? repoName : @"Unknown Source";
+    config.text = repoName.length ? repoName : CyanideLocalized(@"Unknown Source");
     config.textProperties.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightSemibold];
 
     NSUInteger updates = sources_update_count_for_url(url);
@@ -682,6 +706,10 @@ static UIColor *category_color(NSString *cat)
     config.secondaryTextProperties.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightRegular];
     config.secondaryTextProperties.color = updates > 0 ? UIColor.systemBlueColor : [UIColor.labelColor colorWithAlphaComponent:0.55];
     config.textToSecondaryTextVerticalPadding = 2.0;
+    if (repotweaks_last_refresh_failed(url)) {
+        config.secondaryText = [detail stringByAppendingFormat:@" · %@", CyanideLocalized(@"Source refresh failed")];
+        config.secondaryTextProperties.color = UIColor.systemOrangeColor;
+    }
 
     NSDirectionalEdgeInsets m = config.directionalLayoutMargins;
     m.top = 10.0; m.bottom = 10.0;

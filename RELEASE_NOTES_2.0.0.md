@@ -1,6 +1,6 @@
 > **Supported:** iPhone / iPad on iOS/iPadOS `17.0 – 18.7.1` or `26.0 – 26.0.1` (DarkSword), plus selected iOS 27 builds through the Terminus ANE primitive.
 > **iOS 27:** iPhone 11 / 11 Pro / SE (2nd generation) on `27.2.1` (`24B156`), and iPhone 17 Pro Max (`iPhone18,2`) on `27.0.1` (`24A446`) — candidate, awaiting on-device validation.
-> **Not supported:** iOS 16.x and earlier, `18.7.2 – 25.x`, `26.1+` on the DarkSword path; any iOS 27 device/build without an exact Terminus profile. [Details](https://github.com/kolbicz/Cyanide#supported-devices)
+> **Not supported:** iOS 16.x and earlier, `18.7.2 – 25.x`, `26.1+` on the DarkSword path; any iOS 27 device/build without an exact Terminus profile. [Details](https://github.com/kolbicz/Cyanide-terminus#supported-devices)
 
 # Cyanide 2.0.0
 

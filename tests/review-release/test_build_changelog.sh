@@ -68,12 +68,41 @@ EOF
     test -f Cyanide/Changelog.plist
     grep -Fq '<string>Historical changelog fixture.</string>' Cyanide/Changelog.plist
     grep -Fq 'dry-run: changelog preparation complete' direct.log
+
+    # Match the real sequence, including the three previews before Beta 5.
+    mkdir Cyanide.xcodeproj
+    tags=(beta-1 beta-2 beta-3 beta-4 beta-5-preview beta-5-preview-2 beta-5-preview-3 beta-5)
+    patch=0
+    for tag in "${tags[@]}"; do
+        printf 'MARKETING_VERSION = 2.0.%s;\n' "$patch" > Cyanide.xcodeproj/project.pbxproj
+        printf -- '- Notes for %s.\n' "$tag" > "RELEASE_NOTES_2.0.$patch.md"
+        git add Cyanide.xcodeproj "RELEASE_NOTES_2.0.$patch.md"
+        git commit -qm "$tag"
+        git tag "$tag"
+        patch=$((patch + 1))
+    done
+    git tag v2.0.7  # same version as beta-5 must not appear twice
+    BUILD_DRY_RUN=1 ./build.sh > beta.log
+    python3 - <<'PYTHON'
+import plistlib
+from pathlib import Path
+entries = plistlib.loads(Path("Cyanide/Changelog.plist").read_bytes())
+assert [item["version"] for item in entries] == ["2.0.7", "2.0.6", "2.0.5", "2.0.4", "2.0.3"]
+assert entries[1]["changes"] == ["Notes for beta-5-preview-3."]
+PYTHON
+
+    # Rebuilding an older version must exclude later tags and reject stale output.
+    printf 'MARKETING_VERSION = 2.0.3;\n' > Cyanide.xcodeproj/project.pbxproj
+    if CYANIDE_KEEP_CHANGELOG=1 BUILD_DRY_RUN=1 ./build.sh > mismatch.log 2>&1; then
+        echo 'stale changelog was accepted' >&2
+        exit 1
+    fi
+    grep -Fq 'expected 2.0.3' mismatch.log
+    BUILD_DRY_RUN=1 ./build.sh > older.log
+    test "$(/usr/libexec/PlistBuddy -c 'Print :0:version' Cyanide/Changelog.plist)" = 2.0.3
+    test "$(/usr/libexec/PlistBuddy -c 'Print :1:version' Cyanide/Changelog.plist)" = 2.0.2
 )
 
-# Guard the workflow wiring that makes the same behavior reproducible on CI.
-grep -Fq 'fetch-depth: 0' "$ROOT/.github/workflows/build.yaml"
-grep -Fq 'fetch-tags: true' "$ROOT/.github/workflows/build.yaml"
-grep -Fq 'run: ./build.sh' "$ROOT/.github/workflows/build.yaml"
-! grep -Fq 'run: ./scripts/build.sh' "$ROOT/.github/workflows/build.yaml"
+# This checkout has no build workflow. Test the two supported local entry points.
 ! grep -Fq 'scripts/gen-changelog.sh' "$ROOT/build.sh"
-printf '%s\n' 'PASS: build wrapper/direct dry-run and CI changelog wiring'
+printf '%s\n' 'PASS: build wrapper and direct dry-run changelog generation'

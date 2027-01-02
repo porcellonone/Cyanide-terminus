@@ -2,19 +2,19 @@
 //  SetLocationServicesIntent.swift
 //  CyanideControls + Cyanide
 //
-//  The Control Center toggle's action (iOS 18+) and the request logic it
-//  shares with the Shortcuts action (iOS 17+). Compiled into BOTH the extension and
+//  A Shortcuts action (iOS 18+; once also the Control Center toggle's) and the
+//  request logic it shares with the other Shortcuts actions (iOS 17+). Compiled into BOTH the extension and
 //  the app: with openAppWhenRun, iOS launches Cyanide and runs perform() in
 //  the app process, where it hands the request to the same handler as the
 //  cyanide://location-services URLs (quiet progress screen, return to Home)
-//  and waits for the outcome, so Control Center reads the new state when
-//  perform() returns.
+//  and waits for the outcome, so a shortcut goes on once it's
+//  done.
 //
 
 import AppIntents
 import Foundation
 
-// The request itself, shared by the Control Center toggle (iOS 18+) and the
+// The request itself, shared by the action below (iOS 18+) and the
 // Shortcuts action in the app (LocationServicesShortcut.swift, iOS 17+). Runs
 // in the app process (both intents use openAppWhenRun) and hands the request
 // to the same handler as the cyanide://location-services URLs, then waits for
@@ -58,7 +58,8 @@ enum CyanideLocationRequest {
     /// Any cyanide:// request the app's SceneDelegate handles (Location
     /// Services, respring, reboot), waiting for its outcome.
     @MainActor
-    static func runURL(_ string: String, timeoutMessage: String) async throws {
+    static func runURL(_ string: String, timeoutMessage: String,
+                       timeout: TimeInterval = Self.timeout) async throws {
         // App-side handler (SceneDelegate +cy_runLocationURL:completion:).
         // Looked up at run time: the class only exists in the app.
         let url = URL(string: string)! as NSURL
@@ -80,7 +81,7 @@ enum CyanideLocationRequest {
                 handler.perform(selector, with: url, with: completion as AnyObject)
                 guard resolver.continuation != nil else { return }   // already answered
                 resolver.timeout = Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: UInt64(Self.timeout * 1_000_000_000))
+                    try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
                     if Task.isCancelled { return }
                     resolver.finish(false, timeoutMessage)
                 }

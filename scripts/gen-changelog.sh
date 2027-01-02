@@ -13,7 +13,7 @@
 #     </array>
 #   </dict>
 #
-# Pulled from `git tag --sort=-v:refname` matching `vN.N.N`, with each tag's
+# Pulled from vN.N.N and versioned beta tags, with each tag's
 # commits taken as `git log <prev_tag>..<tag>` in chronological order. Pure
 # "Bump to X.Y.Z" / "Bump version to X.Y.Z" subjects are filtered as noise.
 #
@@ -89,42 +89,54 @@ released_notes_for_version() {
     release_notes_bullets_for_version "$version" "$notes_file"
 }
 
-# Pull the most-recent N release tags. If git isn't usable here (e.g. a
-# shallow checkout with no tags) just emit an empty array so the in-app
-# section silently hides itself.
-if ! command -v git >/dev/null 2>&1 || ! git rev-parse --git-dir >/dev/null 2>&1; then
-    cat > "$OUT" <<'EMPTY'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<array/>
-</plist>
-EMPTY
-    echo "==> wrote $OUT (no git; empty changelog)"
-    exit 0
-fi
+# An archive without Git metadata can still use the current release notes.
+# Beta numbers are not app versions. Read the version at each tag, including
+# previews with their own build and release notes. Prefer a v-tag for duplicates.
+release_tags() {
+    local tag version
+    git rev-parse --git-dir >/dev/null 2>&1 || return 0
+    while IFS= read -r tag; do
+        if [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            version="${tag#v}"
+        elif [[ "$tag" =~ ^beta-[0-9]+(-preview(-[0-9]+)?)?$ ]]; then
+            version="$(git show "refs/tags/$tag:Cyanide.xcodeproj/project.pbxproj" 2>/dev/null |
+                sed -nE 's/^[[:space:]]*MARKETING_VERSION = ([0-9]+\.[0-9]+\.[0-9]+);.*/\1/p' |
+                sed -n '1p')" || continue
+            [ -n "$version" ] || continue
+        else
+            continue
+        fi
+        printf '%s %s\n' "$version" "$tag"
+    done < <(git tag --list 'v*' 'beta-*')
+}
 
-# When a pending version is supplied and its tag doesn't yet exist, the
-# synthetic top entry consumes one of the COUNT slots so we only pull
-# (COUNT - 1) prior tags. Plus one extra tag as a lower bound for the oldest
-# displayed real version (otherwise its range would dump full history).
+# Include one older tag to bound the oldest displayed commit range. Exclude
+# newer releases when rebuilding an older checkout with a full set of tags.
+TAGS=()
+VERSIONS=()
+while read -r version tag; do
+    VERSIONS+=("$version")
+    TAGS+=("$tag")
+done < <(release_tags | LC_ALL=C sort -t. -k1,1nr -k2,2nr -k3,3nr -r |
+    awk -v ceiling="$PENDING_VERSION" -v limit="$((COUNT + 1))" '
+        BEGIN { split(ceiling, max, /[.]/) }
+        !seen[$1]++ {
+            split($1, v, /[.]/)
+            if (ceiling != "") {
+                for (i = 1; i <= 3; i++) {
+                    if (v[i]+0 > max[i]+0) next
+                    if (v[i]+0 < max[i]+0) break
+                }
+            }
+            if (++n <= limit) print
+        }')
+
 HAVE_PENDING=0
-if [ -n "$PENDING_VERSION" ] && ! git rev-parse -q --verify "refs/tags/v${PENDING_VERSION}" >/dev/null; then
-    HAVE_PENDING=1
-fi
-
 TAG_SLOTS="$COUNT"
-if [ "$HAVE_PENDING" = "1" ]; then
+if [ -n "$PENDING_VERSION" ] && [ "${VERSIONS[0]:-}" != "$PENDING_VERSION" ]; then
+    HAVE_PENDING=1
     TAG_SLOTS=$((COUNT - 1))
 fi
-
-EXTRA=$((TAG_SLOTS + 1))
-# (no mapfile: macOS ships bash 3.2, where it doesn't exist and the whole
-# changelog silently went missing from every IPA)
-TAGS=()
-while IFS= read -r tag; do
-    [ -n "$tag" ] && TAGS+=("$tag")
-done < <(git tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n "$EXTRA")
 DISPLAY=${#TAGS[@]}
 if [ "$DISPLAY" -gt "$TAG_SLOTS" ]; then DISPLAY="$TAG_SLOTS"; fi
 
@@ -154,7 +166,7 @@ trap 'rm -f "$TMP"' EXIT
         echo "    <array>"
         if [ "$PENDING_SKIP_LOG" != "1" ] &&
            [ -n "$PENDING_BASE" ] &&
-           git rev-parse -q --verify "refs/tags/${PENDING_BASE}" >/dev/null; then
+           git rev-parse -q --verify "refs/tags/${PENDING_BASE}" >/dev/null 2>&1; then
             while IFS= read -r SUBJ; do
                 emit_change_line "$SUBJ"
             done < <(git log --reverse --no-merges --pretty=tformat:%s "${PENDING_BASE}..HEAD" 2>/dev/null)
@@ -178,17 +190,17 @@ trap 'rm -f "$TMP"' EXIT
 
     for ((i = 0; i < DISPLAY; i++)); do
         TAG="${TAGS[$i]}"
-        VERSION="${TAG#v}"
-        DATE="$(git log -1 --format=%cs "$TAG")"
+        VERSION="${VERSIONS[$i]}"
+        DATE="$(git log -1 --format=%cs "refs/tags/$TAG")"
 
         NEXT=$((i + 1))
         if [ "$NEXT" -lt "${#TAGS[@]}" ]; then
             PREV="${TAGS[$NEXT]}"
-            RANGE="${PREV}..${TAG}"
+            RANGE="refs/tags/${PREV}..refs/tags/${TAG}"
         else
             # Oldest of the top-N with no older tag to bound against — show
             # only the tag's tip commit so we don't dump unrelated history.
-            RANGE="${TAG}~1..${TAG}"
+            RANGE="refs/tags/${TAG}^!"
         fi
 
         echo "  <dict>"

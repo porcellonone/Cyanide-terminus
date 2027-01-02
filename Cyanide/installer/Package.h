@@ -14,23 +14,6 @@ typedef NS_ENUM(NSInteger, PackageInstallKind) {
     // sets it to YES; uninstalling sets NO. settings_run_actions() applies.
     PackageInstallKindToggle = 0,
 
-    // One-shot plist edit gated by kexploit + sandbox patch (NanoRegistry
-    // watchOS pairing-compatibility override). Installing calls
-    // settings_apply_nano_registry_now(YES) which writes the four
-    // compatibility keys from the Settings bundle; uninstalling clears them.
-    // No live RC loop, doesn't run settings_run_actions.
-    PackageInstallKindNanoRegistry = 2,
-
-    // One-shot CallServices audio replacement gated by kexploit + sandbox
-    // patch. Installing writes bundled silent disclosure sounds and stores
-    // the first originals in Cyanide's app container; uninstalling restores
-    // those backups when present.
-    PackageInstallKindCallRecordingSound = 3,
-
-    // One-shot MaterialKit asset page zero. Installing hides
-    // the home bar after respring; restoring needs a respring.
-    PackageInstallKindHideHomeBar = 4,
-
     // Direct settings tool. It has a Settings bundle but no install queue,
     // active state, or PackageQueue commit step.
     PackageInstallKindDirectTool = 5,

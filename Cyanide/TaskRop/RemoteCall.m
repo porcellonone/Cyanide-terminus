@@ -4,6 +4,10 @@
 //
 //  Created by seo on 3/29/26.
 //
+//  Parts of this file adapt Terminus code, which remains under GPL-3.0.
+//  Copyright (C) 2026 Terminus contributors. Adapted since 2026-12-26.
+//  See Cyanide/terminus/NOTICE-Terminus.txt.
+//
 
 #import <Foundation/Foundation.h>
 #import <mach/mach.h>
@@ -29,13 +33,15 @@
 #import "PAC.h"
 #import "Thread.h"
 #import "MigFilterBypassThread.h"
-#import "../kexploit/kexploit_opa334.h"
+#import "../kexploit/kernel_session.h"
 #import "../kexploit/ksafe.h"
 #import "../kexploit/krw.h"
 #import "../kexploit/offsets.h"
 #import "../terminus/sources/krw/duo_milestone.h"
+#import "../terminus/sources/krw/rc_layout.h"
 #import "../kexploit/kutils.h"
 #import "../kexploit/terminus_backend.h"
+#import "../kexploit/terminus_a13_legacy.h"
 #import "../kexploit/persistence.h"
 #import "../kexploit/xpaci.h"
 #import "../utils/process.h"
@@ -388,7 +394,7 @@ static void rc_armed_snapshot_disarm(const char *why)
     pthread_mutex_unlock(&g_rc_armed_mutex);
 
     if (n <= 0) return;
-    if (!kexploit_krw_ready()) {
+    if (!kernel_session_ready()) {
         printf("[RC] stop/un-arm (%s): %d armed thread(s) but KRW unavailable — "
                "CANNOT un-arm; residual initproc-exit risk if the app dies\n", why, n);
         return;
@@ -948,6 +954,30 @@ void remote_call_clear_duo_session(void) {
 bool remote_call_duo_session_active(void) {
     return atomic_load_explicit(&g_rc_duo_active, memory_order_acquire);
 }
+
+bool remote_call_duo_session_lost(bool *restarted) {
+    if (!remote_call_duo_session_active() || krw_duo_general_session_active())
+        return false;
+    if (restarted)
+        *restarted = krw_duo_general_session_loss() ==
+            KRWDuoSessionLossRestarted;
+    return true;
+}
+
+bool remote_call_run_main_loop(unsigned milliseconds) {
+    if (!remote_call_duo_session_active()) return false;
+    NSError *error = nil;
+    if (krw_duo_general_run_loop(milliseconds, &error)) return true;
+    printf("[DUO] run loop for %u ms failed: %s\n", milliseconds,
+           error.localizedDescription.UTF8String ?: "unknown");
+    return false;
+}
+
+void remote_call_set_live_main_loop_pump(bool enabled, unsigned sliceMs) {
+    if (!remote_call_duo_session_active()) return;
+    if (terminus_backend_is_helper_client()) return;
+    krw_duo_general_set_live_pump(enabled, sliceMs);
+}
 static uint64_t g_rc_total_calls = 0;
 
 uint64_t remote_call_total_calls(void)
@@ -1091,7 +1121,7 @@ static void rc_excguard_sweep(const char *where)
     }
     pthread_mutex_unlock(&g_rc_excguard_mutex);
     if (n == 0) return;   // nothing registered: no kernel access at all
-    if (!kexploit_krw_ready()) {
+    if (!kernel_session_ready()) {
         printf("[RC] task_exc_guard sweep (%s): KRW not ready — %d entr%s "
                "kept for a later sweep\n", where, n, n == 1 ? "y" : "ies");
         return;
@@ -1252,7 +1282,7 @@ static void rc_excguard_release(uint64_t task, uint64_t id, const void *holder,
                                 const char *where)
 {
     bool taskValid = task && is_kaddr_valid(task);
-    bool krwLive = taskValid && kexploit_krw_ready();
+    bool krwLive = taskValid && kernel_session_ready();
     pthread_mutex_lock(&g_rc_excguard_mutex);
     int slot = rc_excguard_slot_for_id_locked(id);
     if (slot < 0 || g_rc_excguard[slot].taskAddr != task) {
@@ -2624,6 +2654,7 @@ static void rc_temp_stray_or_crash_reply(ExceptionMessage *e, const char *where)
 bool remote_call_current_success(void)
 {
     if (remote_call_duo_session_active()) return true;
+    if (TerminusA13LegacySessionActive()) return true;
     return g_RC_success;
 }
 
@@ -2636,6 +2667,8 @@ int remote_call_current_pid(void)
 {
     if (remote_call_duo_session_active())
         return (int)krw_duo_general_session_pid();
+    if (TerminusA13LegacySessionActive())
+        return TerminusA13LegacySessionPID();
     return g_RC_pid;
 }
 
@@ -2709,7 +2742,7 @@ uint64_t do_remote_call_temp_internal(int timeout, const char *name,
     // (remote_pac reads the thread's PAC keys via early_kread, which exit(0)s
     // the process on dead sockets — mid-call that strands this trapped thread).
     // Re-park the thread with its UNMODIFIED trapped state instead.
-    if (!kexploit_krw_ready()) {
+    if (!kernel_session_ready()) {
         rc_reply_with_state(&exc, &exc.threadState);
         g_RC_success = false;
         printf("[RC] KRW LOST before dispatching %s on original thread — thread "
@@ -2776,6 +2809,18 @@ uint64_t do_remote_call_stable(int timeout, const char *name,
     uint64_t x0, uint64_t x1, uint64_t x2, uint64_t x3,
     uint64_t x4, uint64_t x5, uint64_t x6, uint64_t x7)
 {
+    if (TerminusA13LegacySessionActive()) {
+        uint64_t legacyArgs[8] = {x0, x1, x2, x3, x4, x5, x6, x7};
+        uint64_t result = 0;
+        __atomic_fetch_add(&g_rc_total_calls, 1, __ATOMIC_RELAXED);
+        BOOL ok = TerminusA13LegacyCallName(name, legacyArgs, &result);
+        t_rc_last_call_ok = ok;
+        g_RC_success = ok;
+        if (!ok)
+            printf("[A13 LEGACY] call %s failed\n", name ?: "?");
+        (void)timeout;
+        return ok ? result : 0;
+    }
     if (remote_call_duo_session_active()) {
         uint64_t duoArgs[8] = {x0, x1, x2, x3, x4, x5, x6, x7};
         uint64_t result = 0;
@@ -2838,6 +2883,19 @@ uint64_t do_remote_call_stable_addr(int timeout, uint64_t pcAddr, const char *na
     uint64_t x0, uint64_t x1, uint64_t x2, uint64_t x3,
     uint64_t x4, uint64_t x5, uint64_t x6, uint64_t x7)
 {
+    if (TerminusA13LegacySessionActive()) {
+        uint64_t legacyArgs[8] = {x0, x1, x2, x3, x4, x5, x6, x7};
+        uint64_t result = 0;
+        __atomic_fetch_add(&g_rc_total_calls, 1, __ATOMIC_RELAXED);
+        BOOL ok = TerminusA13LegacyCallAddress(pcAddr, legacyArgs, &result);
+        t_rc_last_call_ok = ok;
+        g_RC_success = ok;
+        if (!ok)
+            printf("[A13 LEGACY] call-addr %s 0x%llx failed\n",
+                   name ?: "?", (unsigned long long)pcAddr);
+        (void)timeout;
+        return ok ? result : 0;
+    }
     if (remote_call_duo_session_active()) {
         uint64_t duoArgs[8] = {x0, x1, x2, x3, x4, x5, x6, x7};
         uint64_t result = 0;
@@ -2924,7 +2982,7 @@ uint64_t do_remote_call_stable_addr_internal(int timeout, uint64_t pcAddr, const
     // Pre-dispatch KRW check (the 17:50:30 panic path): signing needs live
     // sockets; dispatching without them either exit(0)s the process mid-call
     // or sends the launchd thread to a garbage PC. Re-park unharmed instead.
-    if (!kexploit_krw_ready()) {
+    if (!kernel_session_ready()) {
         rc_reply_with_state(&exc, &exc.threadState);
         g_RC_success = false;
         printf("[RC] KRW LOST before dispatching %s on synthetic thread — thread "
@@ -2994,7 +3052,7 @@ uint64_t do_remote_call_stable_addr_internal(int timeout, uint64_t pcAddr, const
             // this call (should be impossible with the in-flight guard — log
             // loudly if it ever happens), say so distinctly so the log shows
             // exactly why the call failed.
-            if (!kexploit_krw_ready())
+            if (!kernel_session_ready())
                 printf("[RC] KRW LOST mid-call (%s) — sockets detached underneath an "
                        "in-flight RemoteCall; aborting. Session teardown must still "
                        "restore the trapped thread (Mach IPC only).\n",
@@ -3499,7 +3557,7 @@ static RcKsafeRegion rc_ksafe_region(uint64_t addr, size_t len)
 static RcSyntheticThreadState rc_thread_owner_state(uint64_t thread, uint64_t task)
 {
     if (!thread) return RC_SYNTH_GONE;
-    if (!kexploit_krw_peek_live()) return RC_SYNTH_UNKNOWN;
+    if (!kernel_session_peek_live()) return RC_SYNTH_UNKNOWN;
     if (!is_kaddr_valid(thread)) return RC_SYNTH_GONE;
     RcKsafeRegion threadRegion = rc_ksafe_region(thread, off_thread_t_tro + 8);
     if (threadRegion == RC_KS_UNKNOWN) return RC_SYNTH_UNKNOWN;
@@ -3655,7 +3713,7 @@ static void rc_synth_pending_retry(bool inSession, const char *where)
     memcpy(snap, g_rc_synth_pending, sizeof(snap[0]) * (size_t)n);
     pthread_mutex_unlock(&g_rc_synth_pending_mutex);
     if (n == 0) return;
-    if (!kexploit_krw_ready()) return;
+    if (!kernel_session_ready()) return;
 
     for (int k = 0; k < n; k++) {
         RcSynthPending *p = &snap[k];
@@ -3769,7 +3827,7 @@ static bool rc_exit_synthetic_confirmed(const char *where)
     for (int attempt = 0; attempt < 3; attempt++) {
         if (rc_synthetic_thread_gone())
             break;
-        if (!exitAddr || !g_RC_trojanThreadAddr || !kexploit_krw_ready())
+        if (!exitAddr || !g_RC_trojanThreadAddr || !kernel_session_ready())
             break;
         if (rc_dispatch_exit_once(exitAddr, 300, "pthread_exit"))
             usleep(120000);   // give pthread_exit time to run thread_terminate
@@ -3793,7 +3851,7 @@ static bool rc_exit_synthetic_confirmed(const char *where)
     // during backgrounding teardown) logged a false success and dropped the
     // still-parked thread from every registry — invisible to the next
     // session's arming walk AND miscounted by the landmine sweep.
-    if (pauseAddr && g_RC_trojanThreadAddr && kexploit_krw_ready()) {
+    if (pauseAddr && g_RC_trojanThreadAddr && kernel_session_ready()) {
         bool pauseDispatched = false;
         for (int attempt = 0; attempt < 2; attempt++) {
             if (rc_synthetic_thread_gone())
@@ -3864,7 +3922,7 @@ static void rc_sweep_leaked_landmines(void)
 {
     if (g_RC_pid != 1) return;                 // landmines live in launchd
     if (!g_RC_trojanMem || !g_RC_trojanThreadAddr) return;
-    if (!kexploit_krw_ready()) {
+    if (!kernel_session_ready()) {
         printf("[RC] landmine sweep: KRW not ready — skipped this init\n");
         return;
     }
@@ -3985,7 +4043,7 @@ static void rc_sweep_leaked_landmines(void)
 // already consumed/cleared) and gated against freed/reused slots.
 static void rc_teardown_unarm_all(const char *where)
 {
-    if (!kexploit_krw_ready()) {
+    if (!kernel_session_ready()) {
         printf("[RC] teardown un-arm audit SKIPPED (%s) — KRW down; %lu "
                "previously-armed thread(s) cannot be re-verified (guards were "
                "cleared at setup; a setup-time skip logged loudly)\n",
@@ -4056,6 +4114,12 @@ static int rc_teardown_verify_zero_parked(const char *where)
 void abandon_remote_call(void) {
     if (remote_call_duo_session_active()) {
         remote_call_clear_duo_session();
+        return;
+    }
+    if (TerminusA13LegacySessionActive()) {
+        TerminusA13LegacySessionStop();
+        g_RC_vmMap = 0;
+        clear_remote_shmem_cache();
         return;
     }
     // Cleanup bypasses the detach gate: it restores/releases threads and is
@@ -4154,6 +4218,12 @@ int destroy_remote_call(void) {
         remote_call_clear_duo_session();
         return 0;
     }
+    if (TerminusA13LegacySessionActive()) {
+        TerminusA13LegacySessionStop();
+        g_RC_vmMap = 0;
+        clear_remote_shmem_cache();
+        return 0;
+    }
     // Cleanup bypasses the detach gate: restore must always run (see above).
     remote_call_inflight_begin_ex("destroy", true);
     pthread_once(&g_universal_ipc_mutex_once, init_universal_mutex);
@@ -4208,7 +4278,7 @@ int destroy_remote_call_internal(void) {
         g_RC_trojanMem = 0;
     }
     if (g_RC_callThreadAddr && !g_RC_creatingExtraThread && g_RC_callThreadPort &&
-        kexploit_krw_ready()) {
+        kernel_session_ready()) {
         // Round 24 (142628): the mid-init temp-fallback ("Couldn't resume new
         // thread → falling back to original") clears creatingExtraThread while
         // the synthetic thread it just created keeps EXISTING in launchd —
@@ -4331,6 +4401,7 @@ int destroy_remote_call_internal(void) {
 
 bool remote_call_has_local_state(void) {
     if (remote_call_duo_session_active()) return true;
+    if (TerminusA13LegacySessionActive()) return true;
     return g_RC_vphoneBridge ||
            g_RC_taskAddr ||
            MACH_PORT_VALID(g_RC_firstExceptionPort) ||
@@ -4445,6 +4516,23 @@ struct VMShmem *get_shmem_for_page(uint64_t pageAddr)
     struct VMShmem newShmem = vm_map_remote_page(g_RC_vmMap, pageAddr);
     if (!newShmem.localAddress) {
         release_unmapped_shmem(&newShmem);
+        // iOS 27: a freshly mmap'd anonymous page has entry+0x28 == 0
+        // (VM_OBJECT_NULL) until it faults. Fault it in the target first
+        // (writable: memset(page,0,PAGE_SIZE); read-only: memchr(page,0xff,1)),
+        // then retry before clearing the whole shmem cache.
+        uint32_t faultProt = 0;
+        if (!remote_call_duo_session_active() &&
+            vm_map_entry_needs_fault(g_RC_vmMap, pageAddr, &faultProt)) {
+            if (faultProt & VM_PROT_WRITE) {
+                do_remote_call_stable(100, "memset", pageAddr, 0, (uint64_t)PAGE_SIZE, 0, 0, 0, 0, 0);
+            } else if (faultProt & VM_PROT_READ) {
+                do_remote_call_stable(100, "memchr", pageAddr, 0xff, 1, 0, 0, 0, 0, 0);
+            }
+            newShmem = vm_map_remote_page(g_RC_vmMap, pageAddr);
+        }
+    }
+    if (!newShmem.localAddress) {
+        release_unmapped_shmem(&newShmem);
         static volatile uint64_t shmemRetryEvents = 0;
         uint64_t events = __sync_add_and_fetch(&shmemRetryEvents, 1);
         if (events == 1 || (events % 64) == 0) {
@@ -4465,6 +4553,14 @@ struct VMShmem *get_shmem_for_page(uint64_t pageAddr)
 
 bool remote_read(uint64_t src, void *dst, uint64_t size)
 {
+    if (TerminusA13LegacySessionActive()) {
+        g_RC_vmMap = TerminusA13LegacyTargetVmMap();
+        pthread_once(&g_universal_ipc_mutex_once, init_universal_mutex);
+        pthread_mutex_lock(&g_universal_ipc_mutex);
+        bool res = remote_read_internal(src, dst, size);
+        pthread_mutex_unlock(&g_universal_ipc_mutex);
+        return res;
+    }
     if (remote_call_duo_session_active()) {
         NSError *duoError = nil;
         BOOL ok = krw_duo_general_read(src, dst, (size_t)size, &duoError);
@@ -4480,6 +4576,23 @@ bool remote_read(uint64_t src, void *dst, uint64_t size)
     bool res = remote_read_internal(src, dst, size);
     pthread_mutex_unlock(&g_universal_ipc_mutex);
     return res;
+}
+
+bool remote_read_string(uint64_t src, char *dst, size_t dstSize)
+{
+    if (!dst || dstSize == 0) return false;
+    dst[0] = '\0';
+    if (!src) return false;
+    uint64_t length = do_remote_call_stable(1000, "strlen",
+                                            src, 0, 0, 0, 0, 0, 0, 0);
+    if (!remote_call_last_call_ok()) return false;
+    if (length > dstSize - 1) length = dstSize - 1;
+    if (length && !remote_read(src, dst, length)) {
+        dst[0] = '\0';
+        return false;
+    }
+    dst[length] = '\0';
+    return true;
 }
 
 bool remote_read_internal(uint64_t src, void *dst, uint64_t size)
@@ -4559,6 +4672,14 @@ void remote_hexdump(uint64_t remoteAddr, size_t size)
 
 bool remote_write(uint64_t dst, const void *src, uint64_t size)
 {
+    if (TerminusA13LegacySessionActive()) {
+        g_RC_vmMap = TerminusA13LegacyTargetVmMap();
+        pthread_once(&g_universal_ipc_mutex_once, init_universal_mutex);
+        pthread_mutex_lock(&g_universal_ipc_mutex);
+        bool res = remote_write_internal(dst, src, size);
+        pthread_mutex_unlock(&g_universal_ipc_mutex);
+        return res;
+    }
     if (remote_call_duo_session_active()) {
         NSError *duoError = nil;
         BOOL ok = krw_duo_general_write(dst, src, (size_t)size, &duoError);
@@ -4663,7 +4784,7 @@ static void rc_restore_trapped_thread_for_abort(mach_port_t port, int trapStage,
                 printf("[RC] thread restore: no re-trap within 3 s (attempt %d) — "
                        "clearing pending AST_GUARD on injected threads via KRW "
                        "as last resort\n", attempt + 1);
-                if (kexploit_krw_ready()) {
+                if (kernel_session_ready()) {
                     for (NSNumber *t in g_RC_threadList)
                         clear_guard_exception(t.unsignedLongLongValue);
                 }
@@ -5075,6 +5196,8 @@ uint64_t remote_call_current_process_generation(void)
 {
     if (remote_call_duo_session_active())
         return krw_duo_general_session_generation();
+    if (TerminusA13LegacySessionActive())
+        return TerminusA13LegacySessionGeneration();
     return g_RC_processGeneration;
 }
 
@@ -5092,7 +5215,7 @@ void remote_call_retry_pending_cleanup(void)
         guard = g_rc_excguard[i].taskAddr && g_rc_excguard[i].restorePending;
     pthread_mutex_unlock(&g_rc_excguard_mutex);
     if (!synth && !guard) return;
-    if (!kexploit_krw_ready()) {
+    if (!kernel_session_ready()) {
         printf("[RC] retry pending cleanup: KRW not ready — kept for later\n");
         return;
     }
@@ -5111,6 +5234,77 @@ int init_remote_call(const char* process, bool useMigFilterBypass) {
         log_user("[RUN] Injection channel unavailable: a previous injection "
                  "wedged (the device may reboot on its own — the stuck thread "
                  "cannot be recovered). Restart Cyanide to continue.\n");
+        remote_call_note_init_failure(RemoteCallInitFailureOther, 0);
+        return -1;
+    }
+    // Every session in another app starts here. On an iOS beta Cyanide has no
+    // layout for them, and the older code below must not run either.
+    if (terminus_backend_file_tools_only()) {
+        log_user("[RC] Tweaks don't work on iOS betas yet. Nothing was changed.\n");
+        remote_call_note_init_failure(RemoteCallInitFailureOther, 0);
+        return -1;
+    }
+    // A13 / 39-bit Terminus sessions use upstream's Legacy engine. Route them
+    // here so every existing Cyanide caller (settings, tweak flows, the
+    // self-test) gets the same init/destroy contract as the 42-bit Duo path.
+    if (process && strcmp(process, "SpringBoard") == 0 &&
+        TerminusA13LegacyDevice()) {
+        if (!TerminusA13LegacySessionSupported()) {
+            NSString *reason = TerminusA13LegacyNeedsRestart()
+                ? @"A13 Legacy RemoteCall needs a device restart"
+                : @"A13 Legacy RemoteCall is not available";
+            printf("[A13 LEGACY] %s\n", reason.UTF8String);
+            log_user("[RC] %s\n", reason.UTF8String);
+            remote_call_note_init_failure(RemoteCallInitFailureOther, 0);
+            return -1;
+        }
+        NSString *legacyError = nil;
+        if (TerminusA13LegacySessionStart(&legacyError)) return 0;
+        printf("[A13 LEGACY] Session start failed: %s\n",
+               legacyError.UTF8String ?: "unknown error");
+        log_user("[RC] A13 Legacy session failed: %s\n",
+                 legacyError.UTF8String ?: "unknown error");
+        remote_call_note_init_failure(RemoteCallInitFailureOther, 0);
+        return -1;
+    }
+    if (process && (strcmp(process, "CarPlay") == 0 || strcmp(process, "thermalmonitord") == 0) &&
+        TerminusA13LegacyDevice()) {
+        if (!TerminusA13LegacySessionSupported()) {
+            NSString *reason = TerminusA13LegacyNeedsRestart()
+                ? @"A13 Legacy RemoteCall needs a device restart"
+                : @"A13 Legacy RemoteCall is not available";
+            printf("[A13 LEGACY] %s\n", reason.UTF8String);
+            log_user("[RC] %s\n", reason.UTF8String);
+            remote_call_note_init_failure(RemoteCallInitFailureOther, 0);
+            return -1;
+        }
+        if (RCDemoPIDForName(process) <= 1) {
+            remote_call_note_init_failure(RemoteCallInitFailureProcessMissing, 0);
+            return -1;
+        }
+        NSString *legacyError = nil;
+        if (TerminusA13LegacySessionStartForProcess(@(process), &legacyError)) return 0;
+        printf("[A13 LEGACY] %s session start failed: %s\n", process,
+               legacyError.UTF8String ?: "unknown error");
+        log_user("[RC] A13 Legacy %s session failed: %s\n", process,
+                 legacyError.UTF8String ?: "unknown error");
+        remote_call_note_init_failure(RemoteCallInitFailureOther, 0);
+        return -1;
+    }
+    // The engine below was written for iOS 26 and older. On Terminus devices
+    // processes are reached with a named Duo session, or not at all. SpringBoard
+    // must use the Duo session too: without a Duo target table, falling back to
+    // the old engine writes task_exc_guard at the A13 offset (0x5ec instead of
+    // the target's offset) and arms threads with iOS 26 layout offsets.
+    if (terminus_backend_target_supported()) {
+        if (!process || strcmp(process, "SpringBoard") == 0) {
+            printf("[RC] SpringBoard has no Duo RemoteCall target on this build; refusing legacy hijack\n");
+            log_user("[RC] SpringBoard tweaks aren't available for this device and build yet. Nothing was changed.\n");
+        } else {
+            printf("[RC] %s can't be reached this way on iOS 27\n", process);
+            log_user("[RC] Connecting to %s isn't available on iOS 27 yet. Nothing was changed.\n",
+                     process);
+        }
         remote_call_note_init_failure(RemoteCallInitFailureOther, 0);
         return -1;
     }
@@ -5240,7 +5434,7 @@ static int init_remote_call_internal(const char* process, bool useMigFilterBypas
         printf("[VPHONE-BRIDGE] SpringBoard bridge unavailable; falling back to KRW RemoteCall\n");
     }
 
-    if (!kexploit_krw_ready()) {
+    if (!kernel_session_ready()) {
         printf("[%s:%d] KRW unavailable; refusing RemoteCall init for %s\n",
                __FUNCTION__, __LINE__, process);
         remote_call_note_init_failure(RemoteCallInitFailureKRWUnavailable, 0);

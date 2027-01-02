@@ -170,14 +170,6 @@ static BOOL PackageRepoScriptRequiresNativeBridge(NSString *rawScript)
             if ([self.enabledKey isEqualToString:kSettingsQuickLoaderEnabled] &&
                 quickloader_is_driven_by_repo_tweak()) return NO;
             return [d boolForKey:self.enabledKey];
-        case PackageInstallKindNanoRegistry:
-        case PackageInstallKindCallRecordingSound:
-            // Manual-control packages: no persistent "installed" state from
-            // the app's POV. The detail view shows an Apply/Remove menu and
-            // each commit is a fresh one-shot run.
-            return NO;
-        case PackageInstallKindHideHomeBar:
-            return settings_hide_home_bar_hidden();
         case PackageInstallKindDirectTool:
             return NO;
         case PackageInstallKindRepoTweak:
@@ -233,33 +225,6 @@ static BOOL PackageRepoScriptRequiresNativeBridge(NSString *rawScript)
                 [d synchronize];
             }
             return YES;
-        case PackageInstallKindNanoRegistry:
-            if (settings_apply_nano_registry_now(installed)) {
-                log_user("[INSTALLER] Watch pairing override %s.\n",
-                         installed ? "applied" : "removed");
-                return YES;
-            }
-            log_user("[INSTALLER] Watch pairing override %s failed; state was not changed.\n",
-                     installed ? "apply" : "remove");
-            return NO;
-        case PackageInstallKindCallRecordingSound:
-            if (settings_apply_call_recording_sound_disabled(installed)) {
-                log_user("[INSTALLER] Call recording disclosure sound %s.\n",
-                         installed ? "silenced" : "restored");
-                return YES;
-            }
-            log_user("[INSTALLER] Call recording disclosure sound %s failed.\n",
-                     installed ? "silence" : "restore");
-            return NO;
-        case PackageInstallKindHideHomeBar:
-            if (settings_apply_hide_home_bar_hidden(installed)) {
-                log_user("[INSTALLER] Home bar %s.\n",
-                         installed ? "hidden; respring to apply" : "restore queued; respring to apply");
-                return YES;
-            }
-            log_user("[INSTALLER] Home bar %s failed.\n",
-                     installed ? "hide" : "restore");
-            return NO;
         case PackageInstallKindDirectTool:
             return YES;
         case PackageInstallKindRepoTweak: {

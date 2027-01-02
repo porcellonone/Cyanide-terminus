@@ -31,6 +31,17 @@ BOOL daemon_catalog_contains_label(NSString *label);
 // disabled entry may be removed, but a new disable may never be written.
 BOOL daemon_catalog_is_legacy_label(NSString *label);
 BOOL daemon_catalog_change_is_allowed(NSString *label, BOOL disable);
+// iOS 27 has launchd read a DisableAllowed key from the per-board jetsam
+// properties. A job marked DisableAllowed=false is force-enabled: launchd
+// loads it even when disabled.plist lists it. Read from this board's file;
+// empty where the file or the key is absent (iOS 26 and earlier).
+NSArray<NSString *> *daemon_catalog_force_enabled_labels(void);
+BOOL daemon_catalog_label_is_force_enabled(NSString *label);
+// NO when any Software Update daemon Cyanide's OTA switch relies on is
+// force-enabled. The whole update block is then pointless: even the remaining
+// labels leaving softwareupdated/OTATaskingAgent running keeps updates
+// available, so the switch must not be offered.
+BOOL daemon_catalog_ota_disable_supported(void);
 CYDaemonGroup *daemon_catalog_legacy_recovery_group(NSDictionary *disabled);
 // The executable name a label most likely runs, when launchd's job cache
 // can't be read: the label's last component, with known exceptions.

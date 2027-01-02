@@ -330,9 +330,8 @@ static bool axn_object_class_name(uint64_t obj, char *out, size_t outLen)
 
     uint64_t heapName = r_dlsym_call(R_TIMEOUT, "strdup", name, 0, 0, 0, 0, 0, 0, 0);
     if (!heapName) return false;
-    bool ok = remote_read(heapName, out, outLen - 1);
+    bool ok = remote_read_string(heapName, out, outLen);
     r_free(heapName);
-    if (ok) out[outLen - 1] = '\0';
     return ok && out[0] != '\0';
 }
 
@@ -2329,7 +2328,7 @@ static void axn_cleanup_legacy_window(void)
     uint64_t app = r_is_objc_ptr(UIApplication) ? r_msg2_main(UIApplication, "sharedApplication", 0, 0, 0, 0) : 0;
     if (!r_is_objc_ptr(app)) return;
 
-    uint64_t assocKey = r_sel("darkswordAxonLiteWindow");
+    uint64_t assocKey = r_sel("cyanideAxonLiteWindow");
     uint64_t cached = assocKey ? r_dlsym_call(R_TIMEOUT, "objc_getAssociatedObject",
                                               app, assocKey, 0, 0, 0, 0, 0, 0) : 0;
     if (r_is_objc_ptr(cached)) {

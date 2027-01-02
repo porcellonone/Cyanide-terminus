@@ -11,10 +11,11 @@
 //
 
 #import <UIKit/UIKit.h>
+#import "installer/CYNotice.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface AppPickerViewController : UITableViewController
+@interface AppPickerViewController : CYToolTableViewController
 
 - (instancetype)initWithTitle:(NSString *)title
                        footer:(nullable NSString *)footer

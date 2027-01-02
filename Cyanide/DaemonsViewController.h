@@ -7,7 +7,8 @@
 //
 
 #import <UIKit/UIKit.h>
+#import "installer/CYNotice.h"
 
-@interface DaemonsViewController : UITableViewController
+@interface DaemonsViewController : CYToolTableViewController
 - (instancetype)init;
 @end

@@ -1,6 +1,6 @@
 # Cyanide experimental tweaks
 
-Experimental tweak sources for [Cyanide](https://github.com/kolbicz/cyanide).
+Experimental tweak sources for [Cyanide](https://github.com/kolbicz/Cyanide-terminus).
 These files are tracked directly in the public Cyanide repository under
 `Cyanide/tweaks/experimental/`.
 

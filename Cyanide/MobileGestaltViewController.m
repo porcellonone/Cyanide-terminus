@@ -12,9 +12,10 @@
 #import "SettingsViewController.h"
 #import "LogTextView.h"
 #import "tweaks/mobilegestalt.h"
+#import "Localization/CyanideLanguage.h"
 
 static NSString * const kMGCredit =
-    @"Ported from lara by rooootdev. Keys from Nugget by leminlimez and SparseBox by khanhduytran0; China restrictions from GestaltX by huamidev.";
+    @"Ported from lara by rooootdev. Keys from Nugget by leminlimez and SparseBox by khanhduytran0; China restrictions from GestaltX by huamidev; region safety from Regitela by ichitaso.";
 
 typedef NS_ENUM(NSInteger, MGRowKind) {
     MGRowApply,
@@ -63,7 +64,6 @@ static const MGModel kMGModels[] = {
 @property (nonatomic, strong) NSMutableDictionary *mg;   // working copy; nil until loaded
 @property (nonatomic) BOOL dirty;
 @property (nonatomic) BOOL busy;
-@property (nonatomic, copy) NSString *status;
 @property (nonatomic, copy) NSArray<NSDictionary *> *sections;   // title, rows: [@[kind, index]]
 @end
 
@@ -78,7 +78,6 @@ static const MGModel kMGModels[] = {
 - (void)viewDidLoad
 {
     [super viewDidLoad];
-    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
     [self buildSections];
     [self load];
 }
@@ -132,14 +131,14 @@ static const MGModel kMGModels[] = {
         if (!me) return;
         me.busy = NO;
         if ([message isEqualToString:kSettingsFullExploitRequiredMessage]) {
-            me.status = kSettingsNoKernelAccessHint;
+            me.problem = kSettingsNoKernelAccessHint;
             [me.tableView reloadData];
             settings_tool_needs_exploit(me, me.tableView, @"MobileGestalt", ^{
                 [weakSelf run:name work:work done:done];
             });
             return;
         }
-        me.status = ok ? nil : (message ?: @"It didn't work. Check the log.");
+        me.problem = ok ? nil : (message ?: @"It didn't work. Check the log.");
         if (done) done(ok, message);
         [me.tableView reloadData];
     });
@@ -233,18 +232,18 @@ static const MGModel kMGModels[] = {
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section
 {
     NSString *title = self.mg ? self.sections[section][@"title"] : nil;
-    return title.length ? title : nil;
+    return title.length ? CyanideLocalized(title) : nil;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section
 {
     NSMutableArray *parts = [NSMutableArray array];
     if (section == 0) {
-        if (self.status) [parts addObject:self.status];
-        else if (self.dirty) [parts addObject:@"Changes are not saved yet. Tap Apply Changes."];
-        [parts addObject:@"Changes what iOS believes this device can do, by editing the MobileGestalt cache. A wrong value can break features or, in rare cases, stop the device from starting until it is restored. Every write is backed up (Documents/MobileGestalt), and Restore Original undoes everything."];
+        if (self.status) [parts addObject:CyanideLocalized(self.status)];
+        else if (self.dirty) [parts addObject:CyanideLocalized(@"Changes are not saved yet. Tap Apply Changes.")];
+        [parts addObject:CyanideLocalized(@"Changes what iOS believes this device can do, by editing the MobileGestalt cache. A wrong value can break features or, in rare cases, stop the device from starting until it is restored. Every write is backed up (Documents/MobileGestalt), and Restore Original undoes everything.")];
     }
-    if (section == [self numberOfSectionsInTableView:tableView] - 1) [parts addObject:kMGCredit];
+    if (section == [self numberOfSectionsInTableView:tableView] - 1) [parts addObject:CyanideLocalized(kMGCredit)];
     return parts.count ? [parts componentsJoinedByString:@"\n\n"] : nil;
 }
 
@@ -264,59 +263,59 @@ static const MGModel kMGModels[] = {
 
     switch (kind) {
         case MGRowApply:
-            c.text = @"Apply Changes";
+            c.text = CyanideLocalized(@"Apply Changes");
             c.textProperties.color = self.dirty && !self.busy ? UIColor.systemBlueColor : UIColor.secondaryLabelColor;
             break;
         case MGRowDiscard:
-            c.text = @"Discard Changes";
+            c.text = CyanideLocalized(@"Discard Changes");
             c.textProperties.color = self.dirty && !self.busy ? UIColor.systemBlueColor : UIColor.secondaryLabelColor;
             break;
         case MGRowRestore:
-            c.text = @"Restore Original…";
+            c.text = CyanideLocalized(@"Restore Original…");
             c.textProperties.color = mg_has_original_backup() && !self.busy ? UIColor.systemRedColor
                                                                             : UIColor.secondaryLabelColor;
             break;
         case MGRowAllKeys:
-            c.text = @"All Keys";
+            c.text = CyanideLocalized(@"All Keys");
             c.textProperties.color = action;
             cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
             break;
         case MGRowSubtype: {
-            c.text = @"Screen Shape";
+            c.text = CyanideLocalized(@"Screen Shape");
             c.image = [UIImage systemImageNamed:@"iphone"];
             NSNumber *now = mg_artwork_subtype(self.mg), *orig = mg_original_artwork_subtype();
-            c.secondaryText = [now isEqual:orig] || !now ? [NSString stringWithFormat:@"Original (%@)", orig ?: now ?: @"?"]
-                                                        : [self subtypeTitle:now.intValue];
+            c.secondaryText = [now isEqual:orig] || !now ? CyanideLocalized([NSString stringWithFormat:@"Original (%@)", orig ?: now ?: @"?"])
+                                                        : CyanideLocalized([self subtypeTitle:now.intValue]);
             cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
             break;
         }
         case MGRowDeviceName: {
-            c.text = @"Model Name";
+            c.text = CyanideLocalized(@"Model Name");
             c.image = [UIImage systemImageNamed:@"character.cursor.ibeam"];
             NSString *name = mg_device_name(self.mg);
             BOOL custom = name && ![name isEqualToString:mg_original_device_name()];
-            c.secondaryText = custom ? name : [NSString stringWithFormat:@"Original (%@)", name ?: mg_machine_name()];
+            c.secondaryText = custom ? name : CyanideLocalized([NSString stringWithFormat:@"Original (%@)", name ?: mg_machine_name()]);
             cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
             break;
         }
         case MGRowProductType: {
-            c.text = @"Spoof Device Model";
+            c.text = CyanideLocalized(@"Spoof Device Model");
             c.image = [UIImage systemImageNamed:@"theatermasks"];
             NSString *type = mg_product_type(self.mg);
             c.secondaryText = [type isEqualToString:mg_original_product_type()]
-                ? [NSString stringWithFormat:@"Original (%@)", type] : [self modelTitle:type];
+                ? CyanideLocalized([NSString stringWithFormat:@"Original (%@)", type]) : [self modelTitle:type];
             cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
             break;
         }
         case MGRowTweak: {
             const MGTweak *t = &mg_tweaks()[[row[1] integerValue]];
-            c.text = @(t->title);
+            c.text = CyanideLocalized(@(t->title));
             c.image = [UIImage systemImageNamed:@(t->icon)] ?: [UIImage systemImageNamed:@"gearshape"];
             NSString *why = nil;
             BOOL available = mg_tweak_available(t, &why);
             BOOL builtin = mg_tweak_builtin(t);
             NSString *builtinText = t->kind == MGTweakKindGreenTea ? @"Not restricted on this device." : @"Built into this device.";
-            c.secondaryText = !available ? why : (builtin ? builtinText : @(t->detail));
+            c.secondaryText = CyanideLocalized(!available ? why : (builtin ? builtinText : @(t->detail)));
             UISwitch *sw = [UISwitch new];
             sw.on = mg_tweak_is_on(self.mg, t);
             sw.enabled = available && !builtin && !self.busy;
@@ -356,7 +355,7 @@ static const MGModel kMGModels[] = {
         if (!me) return;
         NSString *error = nil;
         if (!mg_tweak_set(me.mg, t, on, &error)) {
-            me.status = error ?: @"That didn't work.";
+            me.problem = error ?: @"That didn't work.";
             [me.tableView reloadData];
             return;
         }
@@ -503,7 +502,6 @@ static const MGModel kMGModels[] = {
 - (void)viewDidLoad
 {
     [super viewDidLoad];
-    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
     self.navigationItem.rightBarButtonItem =
         [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAction target:self action:@selector(export:)];
 }
@@ -548,8 +546,8 @@ static const MGModel kMGModels[] = {
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section
 {
-    return [NSString stringWithFormat:@"%lu keys in CacheExtra. Long-press a row to copy it. %@",
-            (unsigned long)_keys.count, kMGCredit];
+    return [NSString stringWithFormat:CyanideLocalized(@"%lu keys in CacheExtra. Long-press a row to copy it. %@"),
+            (unsigned long)_keys.count, CyanideLocalized(kMGCredit)];
 }
 
 - (NSString *)describe:(id)value

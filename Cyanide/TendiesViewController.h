@@ -8,6 +8,7 @@
 //
 
 #import <UIKit/UIKit.h>
+#import "installer/CYNotice.h"
 
-@interface TendiesViewController : UITableViewController
+@interface TendiesViewController : CYToolTableViewController
 @end

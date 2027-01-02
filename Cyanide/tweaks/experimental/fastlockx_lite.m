@@ -3,7 +3,8 @@
 //  Cyanide
 //
 //  RemoteCall-only port of the recoverable FastLockX primitives:
-//  - SBUIBiometricResource noteScreenDidTurnOff/WillTurnOn retry pulse.
+//  - SBUIBiometricResource noteScreenDidTurnOff/WillTurnOn retry pulse
+//    (noteScreenWillTurnOnFromSource: on newer iOS 27 builds).
 //  - SBLockScreenManager unlockUIFromSource:17 withOptions:@{}.
 //  - iOS 26 SBLockScreenBiometricAuthenticationCoordinator unlock intent path.
 //
@@ -15,18 +16,24 @@
 #import "fastlockx_lite.h"
 #import "../remote_objc.h"
 #import "../../LogTextView.h"
+#import <dlfcn.h>
 #import <math.h>
 #import <stdio.h>
 #import <string.h>
 #import <unistd.h>
 
 static const uint64_t kFastLockXUnlockSource = 17;
+static const uint64_t kFastLockXBiometricUnlockIntentUnlock = 2;
 static const uint64_t kFastLockXBiometricUnlockIntentDismiss = 3;
 static const char *kFastLockXOffTimerKey = "cyanideFastLockXOffTimer";
 static const char *kFastLockXOnTimerKey = "cyanideFastLockXOnTimer";
 static const char *kFastLockXUnlockTimerKey = "cyanideFastLockXUnlockTimer";
 static const char *kFastLockXOnInvocationKey = "cyanideFastLockXOnInvocation";
 static const char *kFastLockXUnlockInvocationKey = "cyanideFastLockXUnlockInvocation";
+static const char *kFastLockXJSTimerKey = "cyanideFastLockXJSTimer";
+static const char *kFastLockXJSNotifObserverKey = "cyanideFastLockXJSNotifObserver";
+static const char *kFastLockXJSTickInvKey = "cyanideFastLockXJSTickInv";
+static const char *kFastLockXJSContextKey = "cyanideFastLockXJSContext";
 static const char *kFastLockXPauseOffObserverKey = "cyanideFastLockXPauseOffObserver";
 static const char *kFastLockXPauseOnObserverKey = "cyanideFastLockXPauseOnObserver";
 static const char *kFastLockXPauseUnlockObserverKey = "cyanideFastLockXPauseUnlockObserver";
@@ -60,8 +67,38 @@ typedef struct {
 static uint64_t flx_shared_instance(const char *className)
 {
     uint64_t cls = r_class(className);
-    if (!r_is_objc_ptr(cls)) return 0;
+    if (!r_is_objc_ptr(cls) || !r_responds(cls, "sharedInstance")) return 0;
     return r_msg2(cls, "sharedInstance", 0, 0, 0, 0);
+}
+
+static uint64_t flx_coversheet_presentation_manager(void)
+{
+    uint64_t cls = r_class("SBCoverSheetPresentationManager");
+    if (!r_is_objc_ptr(cls)) return 0;
+    uint64_t mgr = 0;
+    if (r_responds(cls, "sharedInstanceForMainDisplayIfExists")) {
+        mgr = r_msg2_main(cls, "sharedInstanceForMainDisplayIfExists", 0, 0, 0, 0);
+    }
+    if (!r_is_objc_ptr(mgr) && r_responds(cls, "sharedInstanceForMainDisplay")) {
+        mgr = r_msg2_main(cls, "sharedInstanceForMainDisplay", 0, 0, 0, 0);
+    }
+    if (!r_is_objc_ptr(mgr) && r_responds(cls, "sharedInstance")) {
+        mgr = r_msg2_main(cls, "sharedInstance", 0, 0, 0, 0);
+    }
+    return mgr;
+}
+
+static uint64_t flx_user_auth_controller(uint64_t manager)
+{
+    uint64_t userAuth = r_ivar_value(manager, "_userAuthController");
+    if (!r_is_objc_ptr(userAuth) && r_is_objc_ptr(manager) &&
+        r_responds(manager, "userAuthController")) {
+        userAuth = r_msg2_main(manager, "userAuthController", 0, 0, 0, 0);
+    }
+    if (!r_is_objc_ptr(userAuth)) {
+        userAuth = flx_shared_instance("SBFUserAuthenticationController");
+    }
+    return userAuth;
 }
 
 static bool flx_bool_message(uint64_t obj, const char *selName, bool *outValue)
@@ -317,6 +354,16 @@ static bool flx_blocked_by_low_power(void)
     return false;
 }
 
+// iOS 27.2.1 renamed noteScreenWillTurnOn to noteScreenWillTurnOnFromSource:.
+// The body is the same apart from storing the wake source, and 0 means none:
+// noteScreenDidTurnOff resets it to the same value.
+static const char *flx_screen_on_selector(uint64_t resource)
+{
+    if (r_responds(resource, "noteScreenWillTurnOn")) return "noteScreenWillTurnOn";
+    if (r_responds(resource, "noteScreenWillTurnOnFromSource:")) return "noteScreenWillTurnOnFromSource:";
+    return NULL;
+}
+
 static bool flx_pulse_biometric_retry(double intervalSeconds)
 {
     if (!isfinite(intervalSeconds) || intervalSeconds <= 0.0) intervalSeconds = 0.3;
@@ -336,8 +383,9 @@ static bool flx_pulse_biometric_retry(double intervalSeconds)
         didOff = true;
     }
     usleep((useconds_t)(intervalSeconds * 1000000.0));
-    if (r_responds(resource, "noteScreenWillTurnOn")) {
-        r_msg2_main(resource, "noteScreenWillTurnOn", 0, 0, 0, 0);
+    const char *screenOn = flx_screen_on_selector(resource);
+    if (screenOn) {
+        r_msg2_main(resource, screenOn, 0, 0, 0, 0);
         didOn = true;
     }
 
@@ -390,6 +438,46 @@ static bool flx_wake_for_unlock_attempt(void)
 static bool flx_prime_unlock_attempt_no_wake(void)
 {
     return flx_prime_unlock_attempt(false);
+}
+
+static bool flx_is_authenticated(uint64_t manager)
+{
+    if (!r_is_objc_ptr(manager)) return false;
+
+    uint64_t userAuth = flx_user_auth_controller(manager);
+    bool auth = false;
+    if (flx_bool_message_main(userAuth, "isAuthenticated", &auth) && auth) return true;
+
+    uint64_t coord = r_responds(manager, "biometricAuthenticationCoordinator") ?
+        r_msg2_main(manager, "biometricAuthenticationCoordinator", 0, 0, 0, 0) : 0;
+    if (flx_bool_message_main(coord, "isAuthenticated", &auth) && auth) return true;
+
+    uint64_t cover = r_responds(manager, "coverSheetViewController") ?
+        r_msg2_main(manager, "coverSheetViewController", 0, 0, 0, 0) : 0;
+    if (flx_bool_message_main(cover, "isAuthenticated", &auth) && auth) return true;
+
+    uint64_t env = r_responds(manager, "lockScreenEnvironment") ?
+        r_msg2_main(manager, "lockScreenEnvironment", 0, 0, 0, 0) : 0;
+    if (flx_bool_message_main(env, "isAuthenticated", &auth) && auth) return true;
+
+    return false;
+}
+
+static bool flx_dismiss_coversheet_directly(void)
+{
+    uint64_t csMgr = flx_coversheet_presentation_manager();
+    if (!r_is_objc_ptr(csMgr)) return false;
+    bool presented = false;
+    if (flx_bool_message_main(csMgr, "isPresented", &presented) && !presented) {
+        return true;
+    }
+    if (r_responds(csMgr, "setCoverSheetPresented:animated:withCompletion:")) {
+        r_msg2_main(csMgr, "setCoverSheetPresented:animated:withCompletion:",
+                    0, 1, 0, 0);
+        printf("[FLX] SBCoverSheetPresentationManager setCoverSheetPresented:NO animated:YES\n");
+        return true;
+    }
+    return false;
 }
 
 static bool flx_attempt_biometric_unlock(void)
@@ -881,7 +969,6 @@ static uint64_t flx_unlock_timer_invocation(uint64_t manager)
                                                  "unlockUIFromSource:withOptions:",
                                                  args,
                                                  sizeof(args) / sizeof(args[0]));
-            flx_release_remote_object(options);
             if (r_is_objc_ptr(invocation)) return invocation;
         }
     }
@@ -910,6 +997,11 @@ static bool flx_disable_always_on_in_session(FastLockXDisableLogMode logMode)
     }
 
     bool ok = true;
+    ok &= flx_remove_assoc_observer(manager, kFastLockXJSNotifObserverKey);
+    ok &= flx_invalidate_assoc_timer(manager, kFastLockXJSTimerKey);
+    ok &= flx_set_assoc_object(manager, kFastLockXJSTickInvKey, 0);
+    ok &= flx_set_assoc_object(manager, kFastLockXJSContextKey, 0);
+
     ok &= flx_remove_assoc_observer(manager, kFastLockXPauseOffObserverKey);
     ok &= flx_remove_assoc_observer(manager, kFastLockXPauseOnObserverKey);
     ok &= flx_remove_assoc_observer(manager, kFastLockXPauseUnlockObserverKey);
@@ -959,20 +1051,37 @@ bool fastlockx_lite_attempt_unlock_in_session(bool diagnosticLogging)
         flx_log_state("host-unlock-pre");
     }
 
-    bool primeOK = flx_prime_unlock_attempt_no_wake();
-    usleep(120000);
+    uint64_t manager = flx_shared_instance("SBLockScreenManager");
+    bool authed = flx_is_authenticated(manager);
+    if (!authed) {
+        printf("[FLX] host unlock nudge skipped: not authenticated yet\n");
+        return false;
+    }
+
     bool modernOK = flx_attempt_biometric_unlock();
-    usleep(150000);
-    bool directOK = flx_attempt_unlock_no_wake();
+    usleep(80000);
+    bool locked = false;
+    flx_bool_message_main(manager, "isUILocked", &locked);
+    bool directOK = false;
+    bool csOK = false;
+    if (locked) {
+        directOK = flx_attempt_unlock_no_wake();
+        usleep(80000);
+        flx_bool_message_main(manager, "isUILocked", &locked);
+        if (locked) {
+            csOK = flx_dismiss_coversheet_directly();
+        }
+    }
 
     if (diagnosticLogging) {
         flx_log_state("host-unlock-post");
     }
-    printf("[FLX] host unlock nudge primeNoWake=%d modern=%d directNoWake=%d\n",
-           primeOK,
+    printf("[FLX] host unlock nudge authed=%d modern=%d directNoWake=%d cs=%d\n",
+           authed,
            modernOK,
-           directOK);
-    return primeOK || modernOK || directOK;
+           directOK,
+           csOK);
+    return modernOK || directOK || csOK;
 }
 
 bool fastlockx_lite_set_always_on_active_in_session(bool active)
@@ -983,14 +1092,27 @@ bool fastlockx_lite_set_always_on_active_in_session(bool active)
         return false;
     }
 
-    uint64_t offTimer = flx_assoc_object(manager, kFastLockXOffTimerKey);
-    uint64_t onTimer = flx_assoc_object(manager, kFastLockXOnTimerKey);
-    uint64_t unlockTimer = flx_assoc_object(manager, kFastLockXUnlockTimerKey);
     uint64_t date = flx_date(!active);
     if (!r_is_objc_ptr(date)) {
         printf("[FLX] Always On host sync skipped: date unavailable active=%d\n", active);
         return false;
     }
+
+    uint64_t jsTimer = flx_assoc_object(manager, kFastLockXJSTimerKey);
+    if (r_is_objc_ptr(jsTimer)) {
+        // The native JS engine runs inside SpringBoard and gates itself on
+        // isUILocked/isPresented/isInScreenOffMode. Keep its timer armed across
+        // app suspension so wake + Face ID dismiss never waits for host IPC.
+        uint64_t wakeDate = active ? date : flx_date(false);
+        bool jsOK = r_is_objc_ptr(wakeDate) ? flx_set_timer_firedate_now(jsTimer, wakeDate) : true;
+        printf("[FLX] Always On JS host sync active=%d (keep-armed) timer=%#llx ok=%d\n",
+               active, (unsigned long long)jsTimer, jsOK);
+        return jsOK;
+    }
+
+    uint64_t offTimer = flx_assoc_object(manager, kFastLockXOffTimerKey);
+    uint64_t onTimer = flx_assoc_object(manager, kFastLockXOnTimerKey);
+    uint64_t unlockTimer = flx_assoc_object(manager, kFastLockXUnlockTimerKey);
 
     bool offOK = flx_set_timer_firedate_now(offTimer, date);
     bool onOK = flx_set_timer_firedate_now(onTimer, date);
@@ -1028,6 +1150,592 @@ void fastlockx_lite_forget_remote_state(void)
     gFastLockXAlwaysOnApplied = false;
 }
 
+typedef struct {
+    const char *name;
+    const char *typeEnc;
+    bool        readonly;
+    const char *getterName;
+} FLXJSPropSpec;
+
+static const char *flx_js_getter_sig(const char *t)
+{
+    if (!t) return "@16@0:8";
+    if (strcmp(t, "@") == 0) return "@16@0:8";
+    if (strcmp(t, "Q") == 0) return "Q16@0:8";
+    if (strcmp(t, "q") == 0) return "q16@0:8";
+    if (strcmp(t, "B") == 0) return "B16@0:8";
+    return "@16@0:8";
+}
+
+static bool flx_export_js_protocol(uint64_t jsExportProto,
+                                   const char *protoName,
+                                   uint64_t targetCls,
+                                   const FLXJSPropSpec *props,
+                                   size_t propCount,
+                                   const char *const *voidMethods,
+                                   size_t voidMethodCount)
+{
+    if (!jsExportProto || !protoName || !r_is_objc_ptr(targetCls)) return false;
+
+    uint64_t namePtr = r_alloc_str(protoName);
+    if (!namePtr) return false;
+    uint64_t proto = r_dlsym_call(R_TIMEOUT, "objc_getProtocol", namePtr, 0, 0, 0, 0, 0, 0, 0);
+    r_free(namePtr);
+    if (proto) {
+        r_dlsym_call(R_TIMEOUT, "class_addProtocol", targetCls, proto, 0, 0, 0, 0, 0, 0);
+        return true;
+    }
+
+    uint64_t nameAlloc = r_alloc_str(protoName);
+    if (!nameAlloc) return false;
+    proto = r_dlsym_call(R_TIMEOUT, "objc_allocateProtocol", nameAlloc, 0, 0, 0, 0, 0, 0, 0);
+    r_free(nameAlloc);
+    if (!proto) return false;
+
+    r_dlsym_call(R_TIMEOUT, "protocol_addProtocol", proto, jsExportProto, 0, 0, 0, 0, 0, 0);
+    uint64_t kT = r_alloc_str("T");
+    uint64_t kN = r_alloc_str("N");
+    uint64_t kR = r_alloc_str("R");
+    uint64_t kG = r_alloc_str("G");
+    uint64_t kEmpty = r_alloc_str("");
+    uint64_t attrBuf = r_dlsym_call(R_TIMEOUT, "malloc", 4 * 16, 0, 0, 0, 0, 0, 0, 0);
+
+    uint64_t extPtrs[32];
+    size_t extCount = 0;
+    uint64_t firstSel = 0;
+
+    if (kT && kN && kR && kG && kEmpty && attrBuf && props && propCount > 0) {
+        for (size_t i = 0; i < propCount && extCount < 32; i++) {
+            const char *gName = props[i].getterName ? props[i].getterName : props[i].name;
+            uint64_t gSel = r_sel(gName);
+            if (!gSel) continue;
+            uint64_t gMethod = r_dlsym_call(R_TIMEOUT, "class_getInstanceMethod",
+                                            targetCls, gSel, 0, 0, 0, 0, 0, 0);
+            if (!gMethod) continue;
+
+            uint64_t pName = r_alloc_str(props[i].name);
+            uint64_t tVal  = r_alloc_str(props[i].typeEnc);
+            uint64_t gVal  = props[i].getterName ? r_alloc_str(props[i].getterName) : 0;
+            if (pName && tVal) {
+                uint64_t pairs[8];
+                unsigned int ac = 0;
+                pairs[ac * 2 + 0] = kT; pairs[ac * 2 + 1] = tVal; ac++;
+                pairs[ac * 2 + 0] = kN; pairs[ac * 2 + 1] = kEmpty; ac++;
+                if (props[i].readonly) {
+                    pairs[ac * 2 + 0] = kR; pairs[ac * 2 + 1] = kEmpty; ac++;
+                }
+                if (gVal) {
+                    pairs[ac * 2 + 0] = kG; pairs[ac * 2 + 1] = gVal; ac++;
+                }
+                if (remote_write(attrBuf, pairs, (size_t)ac * 16)) {
+                    r_dlsym_call(R_TIMEOUT, "protocol_addProperty",
+                                 proto, pName, attrBuf, (uint64_t)ac, 1, 1, 0, 0);
+                }
+            }
+            if (gVal) r_free(gVal);
+            if (tVal) r_free(tVal);
+            if (pName) r_free(pName);
+
+            uint64_t gSig = r_alloc_str(flx_js_getter_sig(props[i].typeEnc));
+            if (gSig) {
+                r_dlsym_call(R_TIMEOUT, "protocol_addMethodDescription",
+                             proto, gSel, gSig, 1, 1, 0, 0, 0);
+                extPtrs[extCount++] = gSig;
+                if (!firstSel) firstSel = gSel;
+            }
+        }
+    }
+    if (voidMethods && voidMethodCount > 0) {
+        for (size_t i = 0; i < voidMethodCount && extCount < 32; i++) {
+            uint64_t mSel = r_sel(voidMethods[i]);
+            if (!mSel) continue;
+            uint64_t mSig = r_alloc_str("v16@0:8");
+            if (mSig) {
+                r_dlsym_call(R_TIMEOUT, "protocol_addMethodDescription",
+                             proto, mSel, mSig, 1, 1, 0, 0, 0);
+                extPtrs[extCount++] = mSig;
+                if (!firstSel) firstSel = mSel;
+            }
+        }
+    }
+    if (attrBuf) r_free(attrBuf);
+    if (kEmpty) r_free(kEmpty);
+    if (kG) r_free(kG);
+    if (kR) r_free(kR);
+    if (kN) r_free(kN);
+    if (kT) r_free(kT);
+
+    uint32_t protoSize = 0;
+    if (extCount > 0 && remote_read(proto + 0x40, &protoSize, sizeof(protoSize)) && protoSize >= 0x50) {
+        uint64_t extArr = r_dlsym_call(R_TIMEOUT, "calloc", extCount, sizeof(uint64_t), 0, 0, 0, 0, 0, 0);
+        if (extArr && remote_write(extArr, extPtrs, extCount * sizeof(uint64_t))) {
+            (void)remote_write(proto + 0x48, &extArr, sizeof(extArr));
+        }
+    }
+    r_dlsym_call(R_TIMEOUT, "objc_registerProtocol", proto, 0, 0, 0, 0, 0, 0, 0);
+    if (firstSel) {
+        uint64_t enc = r_dlsym_call(R_TIMEOUT, "_protocol_getMethodTypeEncoding",
+                                    proto, firstSel, 1, 1, 0, 0, 0, 0);
+        if (!enc) {
+            printf("[FLX NATIVE] _protocol_getMethodTypeEncoding failed for %s\n", protoName);
+            return false;
+        }
+    }
+    r_dlsym_call(R_TIMEOUT, "class_addProtocol", targetCls, proto, 0, 0, 0, 0, 0, 0);
+    return extCount > 0;
+}
+
+static void flx_js_set_global(uint64_t ctx, const char *key, uint64_t obj)
+{
+    if (!r_is_objc_ptr(ctx) || !key) return;
+    uint64_t kStr = r_nsstr_retained(key);
+    if (!r_is_objc_ptr(kStr)) return;
+    r_msg2_main(ctx, "setObject:forKeyedSubscript:", obj, kStr, 0, 0);
+    r_msg2_main(kStr, "release", 0, 0, 0, 0);
+}
+
+static const char *const kFastLockXNativeJS =
+    "var _flxLastDismissMs = 0;\n"
+    "var _flxLastPulseMs = 0;\n"
+    "var _flxPulseWaitingOn = false;\n"
+    "var _flxArmed = false;\n"
+    "function _flxStillLocked() {\n"
+    "  var l = false;\n"
+    "  if (mgr) { try { if (mgr.isUILocked) l = true; } catch(e) {} }\n"
+    "  if (!l && csMgr) { try { if (csMgr.isPresented || csMgr.isCoverSheetPresented) l = true; } catch(e) {} }\n"
+    "  return l;\n"
+    "}\n"
+    "function _flxAuthed() {\n"
+    "  if (userAuth) { try { if (userAuth.isAuthenticated) return true; } catch(e) {} }\n"
+    "  if (coord) { try { if (coord.isAuthenticated) return true; } catch(e) {} }\n"
+    "  if (cover) { try { if (cover.isAuthenticated) return true; } catch(e) {} }\n"
+    "  if (env) { try { if (env.isAuthenticated) return true; } catch(e) {} }\n"
+    "  return false;\n"
+    "}\n"
+    "function flxTick() {\n"
+    "  var locked = false;\n"
+    "  if (mgr) { try { locked = !!mgr.isUILocked; } catch(e) {} }\n"
+    "  var presented = false;\n"
+    "  if (csMgr) { try { presented = !!(csMgr.isPresented || csMgr.isCoverSheetPresented); } catch(e) {} }\n"
+    "  if (!locked && !presented) {\n"
+    "    _flxArmed = false;\n"
+    "    _flxPulseWaitingOn = false;\n"
+    "    return 'unlocked';\n"
+    "  }\n"
+    "  var screenOff = false;\n"
+    "  if (env) { try { screenOff = !!env.isInScreenOffMode; } catch(e) {} }\n"
+    "  if (screenOff) {\n"
+    "    _flxArmed = true;\n"
+    "    _flxPulseWaitingOn = false;\n"
+    "    return 'screen-off';\n"
+    "  }\n"
+    "  var now = Date.now();\n"
+    "  var authed = _flxAuthed();\n"
+    "  if (!authed) _flxArmed = true;\n"
+    "  if (authed && !_flxArmed) {\n"
+    "    _flxPulseWaitingOn = false;\n"
+    "    return 'cover-sheet-user';\n"
+    "  }\n"
+    "  if (authed) {\n"
+    "    _flxPulseWaitingOn = false;\n"
+    "    var unlocking = false;\n"
+    "    if (mgr) { try { unlocking = !!mgr.isUIUnlocking; } catch(e) {} }\n"
+    "    if (!unlocking && (now - _flxLastDismissMs) >= 220) {\n"
+    "      _flxLastDismissMs = now;\n"
+    "      if (invIntent3) { try { invIntent3.invoke(); } catch(e) {} }\n"
+    "      if (_flxStillLocked() && invUnlock) { try { invUnlock.invoke(); } catch(e) {} }\n"
+    "      if (_flxStillLocked() && invCoverDismiss) { try { invCoverDismiss.invoke(); } catch(e) {} }\n"
+    "      if (_flxStillLocked() && invIntent2) { try { invIntent2.invoke(); } catch(e) {} }\n"
+    "      if (_flxStillLocked() && invUnlockEmpty) { try { invUnlockEmpty.invoke(); } catch(e) {} }\n"
+    "      if (_flxStillLocked() && invMesa) { try { invMesa.invoke(); } catch(e) {} }\n"
+    "    }\n"
+    "    return 'authed-dismiss';\n"
+    "  }\n"
+    "  if (cfgPulse && invRetryOff && invRetryOn) {\n"
+    "    var visible = false;\n"
+    "    if (mgr) { try { visible = !!mgr.isLockScreenVisible; } catch(e) {} }\n"
+    "    if (!visible && presented) visible = true;\n"
+    "    var passcodeVis = false;\n"
+    "    if (cover) { try { passcodeVis = !!cover.isPasscodeLockVisible; } catch(e) {} }\n"
+    "    var matching = true;\n"
+    "    var lockout = 0;\n"
+    "    if (bio) {\n"
+    "      try { matching = !!bio.isMatchingEnabled; } catch(e) {}\n"
+    "      try { lockout = bio.biometricLockoutState || 0; } catch(e) {}\n"
+    "    }\n"
+    "    if (visible && !passcodeVis && lockout === 0) {\n"
+    "      if (_flxPulseWaitingOn) {\n"
+    "        if ((now - _flxLastPulseMs) >= retryGapMs) {\n"
+    "          _flxPulseWaitingOn = false;\n"
+    "          _flxLastPulseMs = now;\n"
+    "          try { invRetryOn.invoke(); } catch(e) {}\n"
+    "        }\n"
+    "      } else if (!matching && (now - _flxLastPulseMs) >= 1200) {\n"
+    "        _flxLastPulseMs = now;\n"
+    "        _flxPulseWaitingOn = true;\n"
+    "        try { invRetryOff.invoke(); } catch(e) {}\n"
+    "      }\n"
+    "    }\n"
+    "  }\n"
+    "  return 'waiting-auth';\n"
+    "}\n";
+
+static uint64_t flx_build_unlock_invocation(uint64_t manager, bool withOptions)
+{
+    if (!r_is_objc_ptr(manager) || !r_responds(manager, "unlockUIFromSource:withOptions:")) {
+        return 0;
+    }
+    uint64_t options = 0;
+    if (withOptions) {
+        options = flx_unlock_options(false, false, true);
+    } else {
+        uint64_t dictCls = r_class("NSDictionary");
+        options = r_is_objc_ptr(dictCls) ? r_msg2_main(dictCls, "dictionary", 0, 0, 0, 0) : 0;
+    }
+    if (!r_is_objc_ptr(options)) return 0;
+    uint64_t source = kFastLockXUnlockSource;
+    FastLockXInvocationArg args[] = {
+        { &source,  sizeof(source) },
+        { &options, sizeof(options) },
+    };
+    uint64_t inv = flx_invocation(manager, "unlockUIFromSource:withOptions:",
+                                  args, sizeof(args) / sizeof(args[0]));
+    return inv;
+}
+
+static uint64_t flx_build_intent_invocation(uint64_t manager, uint64_t coordinator, uint64_t intent)
+{
+    if (!r_is_objc_ptr(manager) || !r_is_objc_ptr(coordinator) ||
+        !r_responds(manager, "biometricAuthenticationCoordinator:requestsUnlockWithIntent:")) {
+        return 0;
+    }
+    FastLockXInvocationArg args[] = {
+        { &coordinator, sizeof(coordinator) },
+        { &intent,      sizeof(intent) },
+    };
+    return flx_invocation(manager,
+                          "biometricAuthenticationCoordinator:requestsUnlockWithIntent:",
+                          args, sizeof(args) / sizeof(args[0]));
+}
+
+static uint64_t flx_build_coversheet_dismiss_invocation(uint64_t csMgr)
+{
+    if (!r_is_objc_ptr(csMgr) ||
+        !r_responds(csMgr, "setCoverSheetPresented:animated:withCompletion:")) {
+        return 0;
+    }
+    uint8_t presented = 0;
+    uint8_t animated = 1;
+    uint64_t completion = 0;
+    FastLockXInvocationArg args[] = {
+        { &presented,  sizeof(presented) },
+        { &animated,   sizeof(animated) },
+        { &completion, sizeof(completion) },
+    };
+    return flx_invocation(csMgr,
+                          "setCoverSheetPresented:animated:withCompletion:",
+                          args, sizeof(args) / sizeof(args[0]));
+}
+
+static uint64_t flx_build_mesa_invocation(uint64_t manager)
+{
+    if (!r_is_objc_ptr(manager)) return 0;
+    if (r_responds(manager, "_attemptUnlockWithPasscode:mesa:finishUIUnlock:")) {
+        uint64_t passcode = 0;
+        uint8_t mesa = 1;
+        uint8_t finish = 1;
+        FastLockXInvocationArg args[] = {
+            { &passcode, sizeof(passcode) },
+            { &mesa,     sizeof(mesa) },
+            { &finish,   sizeof(finish) },
+        };
+        return flx_invocation(manager,
+                              "_attemptUnlockWithPasscode:mesa:finishUIUnlock:",
+                              args, sizeof(args) / sizeof(args[0]));
+    }
+    if (r_responds(manager, "attemptUnlockWithMesa")) {
+        return flx_invocation(manager, "attemptUnlockWithMesa", NULL, 0);
+    }
+    return 0;
+}
+
+static bool flx_install_native_auto_unlock_engine(uint64_t manager,
+                                                  uint64_t resource,
+                                                  const char *screenOnSel,
+                                                  FastLockXLiteConfig config,
+                                                  double retrySeconds)
+{
+    uint64_t jscPath = r_alloc_str("/System/Library/Frameworks/JavaScriptCore.framework/JavaScriptCore");
+    if (jscPath) {
+        (void)r_dlsym_call(R_TIMEOUT, "dlopen", jscPath, RTLD_NOW, 0, 0, 0, 0, 0, 0);
+        r_free(jscPath);
+    }
+
+    uint64_t JSContextCls = r_class("JSContext");
+    if (!r_is_objc_ptr(JSContextCls)) return false;
+
+    uint64_t jsExportName = r_alloc_str("JSExport");
+    uint64_t jsExportProto = jsExportName
+        ? r_dlsym_call(R_TIMEOUT, "objc_getProtocol", jsExportName, 0, 0, 0, 0, 0, 0, 0) : 0;
+    if (jsExportName) r_free(jsExportName);
+    if (!jsExportProto) return false;
+
+    uint64_t userAuth = flx_user_auth_controller(manager);
+    uint64_t coordinator = r_responds(manager, "biometricAuthenticationCoordinator")
+        ? r_msg2_main(manager, "biometricAuthenticationCoordinator", 0, 0, 0, 0) : 0;
+    uint64_t cover = r_responds(manager, "coverSheetViewController")
+        ? r_msg2_main(manager, "coverSheetViewController", 0, 0, 0, 0) : 0;
+    uint64_t env = r_responds(manager, "lockScreenEnvironment")
+        ? r_msg2_main(manager, "lockScreenEnvironment", 0, 0, 0, 0) : 0;
+    uint64_t csMgr = flx_coversheet_presentation_manager();
+
+    printf("[FLX NATIVE] sources manager=0x%llx userAuth=0x%llx coord=0x%llx cover=0x%llx env=0x%llx csMgr=0x%llx\n",
+           (unsigned long long)manager,
+           (unsigned long long)userAuth,
+           (unsigned long long)coordinator,
+           (unsigned long long)cover,
+           (unsigned long long)env,
+           (unsigned long long)csMgr);
+
+    bool hasAuthSource =
+        (r_is_objc_ptr(userAuth) && r_responds(userAuth, "isAuthenticated")) ||
+        (r_is_objc_ptr(coordinator) && r_responds(coordinator, "isAuthenticated")) ||
+        (r_is_objc_ptr(cover) && r_responds(cover, "isAuthenticated")) ||
+        (r_is_objc_ptr(env) && r_responds(env, "isAuthenticated"));
+    if (!hasAuthSource) {
+        printf("[FLX NATIVE] no isAuthenticated source found; using fallback timers\n");
+        return false;
+    }
+
+    uint64_t NSInvocationCls = r_class("NSInvocation");
+    const char *const kInvMethods[] = { "invoke" };
+    if (!flx_export_js_protocol(jsExportProto, "CyanideFLXJSV1Inv", NSInvocationCls,
+                                NULL, 0, kInvMethods, 1)) {
+        return false;
+    }
+
+    const FLXJSPropSpec kMgrProps[] = {
+        { "isUILocked",          "B", true, "isUILocked" },
+        { "isLockScreenVisible", "B", true, "isLockScreenVisible" },
+        { "isLockScreenActive",  "B", true, "isLockScreenActive" },
+        { "isUIUnlocking",       "B", true, "isUIUnlocking" },
+    };
+    const FLXJSPropSpec kAuthProps[] = {
+        { "isAuthenticated", "B", true, "isAuthenticated" },
+    };
+    const FLXJSPropSpec kCoverProps[] = {
+        { "isAuthenticated",       "B", true, "isAuthenticated" },
+        { "isPasscodeLockVisible", "B", true, "isPasscodeLockVisible" },
+    };
+    const FLXJSPropSpec kEnvProps[] = {
+        { "isAuthenticated",   "B", true, "isAuthenticated" },
+        { "isInScreenOffMode", "B", true, "isInScreenOffMode" },
+    };
+    const FLXJSPropSpec kCSMgrProps[] = {
+        { "isPresented",           "B", true, "isPresented" },
+        { "isCoverSheetPresented", "B", true, "isCoverSheetPresented" },
+    };
+    const FLXJSPropSpec kBioProps[] = {
+        { "isMatchingEnabled",     "B", true, "isMatchingEnabled" },
+        { "isMatchingAllowed",     "B", true, "isMatchingAllowed" },
+        { "biometricLockoutState", "Q", true, "biometricLockoutState" },
+    };
+
+    uint64_t mgrCls = r_dlsym_call(R_TIMEOUT, "object_getClass", manager, 0, 0, 0, 0, 0, 0, 0);
+    (void)flx_export_js_protocol(jsExportProto, "CyanideFLXJSV1Mgr", mgrCls, kMgrProps, 4, NULL, 0);
+    if (r_is_objc_ptr(userAuth)) {
+        uint64_t cls = r_dlsym_call(R_TIMEOUT, "object_getClass", userAuth, 0, 0, 0, 0, 0, 0, 0);
+        (void)flx_export_js_protocol(jsExportProto, "CyanideFLXJSV1UserAuth", cls, kAuthProps, 1, NULL, 0);
+    }
+    if (r_is_objc_ptr(coordinator)) {
+        uint64_t cls = r_dlsym_call(R_TIMEOUT, "object_getClass", coordinator, 0, 0, 0, 0, 0, 0, 0);
+        (void)flx_export_js_protocol(jsExportProto, "CyanideFLXJSV1Coord", cls, kAuthProps, 1, NULL, 0);
+    }
+    if (r_is_objc_ptr(cover)) {
+        uint64_t cls = r_dlsym_call(R_TIMEOUT, "object_getClass", cover, 0, 0, 0, 0, 0, 0, 0);
+        (void)flx_export_js_protocol(jsExportProto, "CyanideFLXJSV1Cover", cls, kCoverProps, 2, NULL, 0);
+    }
+    if (r_is_objc_ptr(env)) {
+        uint64_t cls = r_dlsym_call(R_TIMEOUT, "object_getClass", env, 0, 0, 0, 0, 0, 0, 0);
+        (void)flx_export_js_protocol(jsExportProto, "CyanideFLXJSV1Env", cls, kEnvProps, 2, NULL, 0);
+    }
+    if (r_is_objc_ptr(csMgr)) {
+        uint64_t cls = r_dlsym_call(R_TIMEOUT, "object_getClass", csMgr, 0, 0, 0, 0, 0, 0, 0);
+        (void)flx_export_js_protocol(jsExportProto, "CyanideFLXJSV1CSMgr", cls, kCSMgrProps, 2, NULL, 0);
+    }
+    if (r_is_objc_ptr(resource)) {
+        uint64_t cls = r_dlsym_call(R_TIMEOUT, "object_getClass", resource, 0, 0, 0, 0, 0, 0, 0);
+        (void)flx_export_js_protocol(jsExportProto, "CyanideFLXJSV1Bio", cls, kBioProps, 3, NULL, 0);
+    }
+
+    uint64_t invIntent3 = flx_build_intent_invocation(manager, coordinator, kFastLockXBiometricUnlockIntentDismiss);
+    uint64_t invIntent2 = flx_build_intent_invocation(manager, coordinator, kFastLockXBiometricUnlockIntentUnlock);
+    uint64_t invUnlock = flx_build_unlock_invocation(manager, true);
+    uint64_t invUnlockEmpty = flx_build_unlock_invocation(manager, false);
+    uint64_t invCoverDismiss = flx_build_coversheet_dismiss_invocation(csMgr);
+    uint64_t invMesa = flx_build_mesa_invocation(manager);
+
+    uint64_t invRetryOff = r_is_objc_ptr(resource) ? flx_invocation(resource, "noteScreenDidTurnOff", NULL, 0) : 0;
+    uint64_t wakeSource = 0;
+    FastLockXInvocationArg screenOnArgs[] = {
+        { &wakeSource, sizeof(wakeSource) },
+    };
+    uint64_t invRetryOn = (r_is_objc_ptr(resource) && screenOnSel)
+        ? flx_invocation(resource, screenOnSel, screenOnArgs, strchr(screenOnSel, ':') ? 1 : 0)
+        : 0;
+
+    if (!r_is_objc_ptr(invIntent3) && !r_is_objc_ptr(invUnlock) &&
+        !r_is_objc_ptr(invCoverDismiss) && !r_is_objc_ptr(invMesa)) {
+        flx_release_remote_object(invRetryOff);
+        flx_release_remote_object(invRetryOn);
+        return false;
+    }
+
+    uint64_t ctxAlloc = r_msg2_main(JSContextCls, "alloc", 0, 0, 0, 0);
+    uint64_t jsCtx = r_is_objc_ptr(ctxAlloc) ? r_msg2_main(ctxAlloc, "init", 0, 0, 0, 0) : 0;
+    if (!r_is_objc_ptr(jsCtx)) {
+        flx_release_remote_object(invIntent3);
+        flx_release_remote_object(invIntent2);
+        flx_release_remote_object(invUnlock);
+        flx_release_remote_object(invUnlockEmpty);
+        flx_release_remote_object(invCoverDismiss);
+        flx_release_remote_object(invMesa);
+        flx_release_remote_object(invRetryOff);
+        flx_release_remote_object(invRetryOn);
+        return false;
+    }
+
+    uint64_t NSNumberCls = r_class("NSNumber");
+    uint64_t cfgPulseNum = r_is_objc_ptr(NSNumberCls)
+        ? r_msg2_main(NSNumberCls, "numberWithBool:", config.pulseBiometricRetry ? 1 : 0, 0, 0, 0) : 0;
+    long long retryGapMs = llround(retrySeconds * 1000.0);
+    uint64_t retryGapNum = r_is_objc_ptr(NSNumberCls)
+        ? r_msg2_main(NSNumberCls, "numberWithLongLong:", (uint64_t)retryGapMs, 0, 0, 0) : 0;
+
+    flx_js_set_global(jsCtx, "mgr", manager);
+    flx_js_set_global(jsCtx, "userAuth", userAuth);
+    flx_js_set_global(jsCtx, "coord", coordinator);
+    flx_js_set_global(jsCtx, "cover", cover);
+    flx_js_set_global(jsCtx, "env", env);
+    flx_js_set_global(jsCtx, "csMgr", csMgr);
+    flx_js_set_global(jsCtx, "bio", resource);
+    flx_js_set_global(jsCtx, "cfgPulse", cfgPulseNum);
+    flx_js_set_global(jsCtx, "retryGapMs", retryGapNum);
+    flx_js_set_global(jsCtx, "invIntent3", invIntent3);
+    flx_js_set_global(jsCtx, "invIntent2", invIntent2);
+    flx_js_set_global(jsCtx, "invUnlock", invUnlock);
+    flx_js_set_global(jsCtx, "invUnlockEmpty", invUnlockEmpty);
+    flx_js_set_global(jsCtx, "invCoverDismiss", invCoverDismiss);
+    flx_js_set_global(jsCtx, "invMesa", invMesa);
+    flx_js_set_global(jsCtx, "invRetryOff", invRetryOff);
+    flx_js_set_global(jsCtx, "invRetryOn", invRetryOn);
+
+    flx_release_remote_object(invIntent3);
+    flx_release_remote_object(invIntent2);
+    flx_release_remote_object(invUnlock);
+    flx_release_remote_object(invUnlockEmpty);
+    flx_release_remote_object(invCoverDismiss);
+    flx_release_remote_object(invMesa);
+    flx_release_remote_object(invRetryOff);
+    flx_release_remote_object(invRetryOn);
+
+    uint64_t jsStr = r_nsstr_retained(kFastLockXNativeJS);
+    if (r_is_objc_ptr(jsStr)) {
+        (void)r_msg2_main(jsCtx, "evaluateScript:", jsStr, 0, 0, 0);
+        r_msg2_main(jsStr, "release", 0, 0, 0, 0);
+    }
+
+    uint64_t fnKey = r_nsstr_retained("flxTick");
+    uint64_t jsFn = r_is_objc_ptr(fnKey)
+        ? r_msg2_main(jsCtx, "objectForKeyedSubscript:", fnKey, 0, 0, 0) : 0;
+    if (r_is_objc_ptr(fnKey)) r_msg2_main(fnKey, "release", 0, 0, 0, 0);
+
+    uint64_t NSArrayCls = r_class("NSArray");
+    uint64_t emptyArr = r_is_objc_ptr(NSArrayCls) ? r_msg2_main(NSArrayCls, "array", 0, 0, 0, 0) : 0;
+    if (!r_is_objc_ptr(jsFn) || !r_is_objc_ptr(emptyArr)) {
+        flx_release_remote_object(jsCtx);
+        return false;
+    }
+
+    uint64_t initRes = r_msg2_main(jsFn, "callWithArguments:", emptyArr, 0, 0, 0);
+    uint64_t jsExc = r_msg2_main(jsCtx, "exception", 0, 0, 0, 0);
+    if (r_is_objc_ptr(jsExc)) {
+        uint64_t excStr = r_msg2_main(jsExc, "toString", 0, 0, 0, 0);
+        char excBuf[256] = {0};
+        if (r_is_objc_ptr(excStr)) {
+            uint64_t utf8 = r_msg2_main(excStr, "UTF8String", 0, 0, 0, 0);
+            if (utf8) remote_read_string(utf8, excBuf, sizeof(excBuf));
+        }
+        printf("[FLX NATIVE] JS exception: %s\n", excBuf[0] ? excBuf : "unknown");
+        flx_release_remote_object(jsCtx);
+        return false;
+    }
+
+    char stateBuf[64] = {0};
+    if (r_is_objc_ptr(initRes)) {
+        uint64_t rs = r_msg2_main(initRes, "toString", 0, 0, 0, 0);
+        uint64_t utf8 = r_is_objc_ptr(rs) ? r_msg2_main(rs, "UTF8String", 0, 0, 0, 0) : 0;
+        if (utf8) remote_read_string(utf8, stateBuf, sizeof(stateBuf));
+    }
+
+    FastLockXInvocationArg tickArgs[] = {
+        { &emptyArr, sizeof(emptyArr) },
+    };
+    uint64_t tickInv = flx_invocation(jsFn, "callWithArguments:",
+                                      tickArgs, sizeof(tickArgs) / sizeof(tickArgs[0]));
+    if (!r_is_objc_ptr(tickInv)) {
+        flx_release_remote_object(jsCtx);
+        return false;
+    }
+
+    uint64_t invokeSel = r_sel("invoke");
+    uint64_t nilObj = 0;
+    uint8_t waitNo = 0;
+    FastLockXInvocationArg mainArgs[] = {
+        { &invokeSel, sizeof(invokeSel) },
+        { &nilObj,    sizeof(nilObj) },
+        { &waitNo,    sizeof(waitNo) },
+    };
+    uint64_t mainInv = flx_invocation(tickInv,
+                                      "performSelectorOnMainThread:withObject:waitUntilDone:",
+                                      mainArgs, sizeof(mainArgs) / sizeof(mainArgs[0]));
+    if (r_is_objc_ptr(mainInv)) {
+        static const char *const kAuthNotifs[] = {
+            "SBFUserAuthenticationStateDidChangeNotification",
+            "SBFUserAuthenticationRequestCompletedNotification",
+            "SBUIBiometricResourceStateDidChangeNotification",
+            "SBLockScreenUIDidLockNotification",
+            "SBLockScreenUIWillLockNotification",
+            "SBCoverSheetDidPresentNotification",
+            "CSCoverSheetDidPresentNotification",
+        };
+        flx_register_assoc_observer(manager, kFastLockXJSNotifObserverKey, mainInv,
+                                    kAuthNotifs, sizeof(kAuthNotifs) / sizeof(kAuthNotifs[0]));
+        flx_release_remote_object(mainInv);
+    }
+
+    uint64_t jsTimer = 0;
+    if (!flx_schedule_invocation_timer(manager, kFastLockXJSTimerKey,
+                                       0.15, 0.05, tickInv, &jsTimer)) {
+        flx_remove_assoc_observer(manager, kFastLockXJSNotifObserverKey);
+        flx_release_remote_object(tickInv);
+        flx_release_remote_object(jsCtx);
+        return false;
+    }
+
+    flx_set_assoc_object(manager, kFastLockXJSContextKey, jsCtx);
+    flx_set_assoc_object(manager, kFastLockXJSTickInvKey, tickInv);
+    flx_release_remote_object(tickInv);
+    flx_release_remote_object(jsCtx);
+
+    printf("[FLX NATIVE] installed Face ID auto-scroll engine state=%s intent3=0x%llx unlock=0x%llx cs=0x%llx\n",
+           stateBuf[0] ? stateBuf : "?",
+           (unsigned long long)invIntent3,
+           (unsigned long long)invUnlock,
+           (unsigned long long)invCoverDismiss);
+    return true;
+}
+
 bool fastlockx_lite_enable_always_on_in_session(FastLockXLiteConfig config)
 {
     double retry = config.retryIntervalSeconds;
@@ -1053,17 +1761,29 @@ bool fastlockx_lite_enable_always_on_in_session(FastLockXLiteConfig config)
         log_user("[FLX] Always On unavailable: SBUIBiometricResource missing.\n");
         return false;
     }
-    if (!r_responds(resource, "noteScreenDidTurnOff") ||
-        !r_responds(resource, "noteScreenWillTurnOn")) {
+    const char *screenOn = flx_screen_on_selector(resource);
+    if (!r_responds(resource, "noteScreenDidTurnOff") || !screenOn) {
         log_user("[FLX] Always On unavailable: biometric retry methods missing.\n");
         return false;
     }
 
     flx_disable_always_on_in_session(FastLockXDisableLogPreparingEnable);
 
+    if (config.attemptUnlock &&
+        flx_install_native_auto_unlock_engine(manager, resource, screenOn, config, retry)) {
+        gFastLockXAlwaysOnApplied = true;
+        log_user("[FLX] FastLockX Always On enabled (native Face ID auto-scroll engine; instant dismiss on authentication).\n");
+        return true;
+    }
+
     bool activeNow = flx_lock_gate_active(manager);
     uint64_t offInvocation = flx_invocation(resource, "noteScreenDidTurnOff", NULL, 0);
-    uint64_t onInvocation = flx_invocation(resource, "noteScreenWillTurnOn", NULL, 0);
+    uint64_t wakeSource = 0;
+    FastLockXInvocationArg screenOnArgs[] = {
+        { &wakeSource, sizeof(wakeSource) },
+    };
+    uint64_t onInvocation = flx_invocation(resource, screenOn, screenOnArgs,
+                                           strchr(screenOn, ':') ? 1 : 0);
     uint64_t unlockInvocation = config.attemptUnlock ? flx_unlock_timer_invocation(manager) : 0;
     uint64_t scheduleOnInvocation = flx_delayed_invoke_scheduler(onInvocation, retry);
     uint64_t scheduleUnlockInvocation = config.attemptUnlock ?
@@ -1222,7 +1942,7 @@ bool fastlockx_lite_probe_in_session(void)
     bool hasRetryOff = r_is_objc_ptr(biometric) &&
                        r_responds(biometric, "noteScreenDidTurnOff");
     bool hasRetryOn = r_is_objc_ptr(biometric) &&
-                      r_responds(biometric, "noteScreenWillTurnOn");
+                      flx_screen_on_selector(biometric) != NULL;
     bool hasCoordinatorIntent = r_is_objc_ptr(lockManager) &&
                                 r_is_objc_ptr(coordinator) &&
                                 r_responds(lockManager, "biometricAuthenticationCoordinator:requestsUnlockWithIntent:");
@@ -1278,6 +1998,9 @@ bool fastlockx_lite_run_in_session(FastLockXLiteConfig config)
         if (!modernOK || config.diagnosticLogging) {
             if (modernOK) usleep(150000);
             directOK = flx_attempt_unlock();
+        }
+        if (!modernOK && !directOK) {
+            directOK = flx_dismiss_coversheet_directly();
         }
         if (config.diagnosticLogging) {
             flx_log_state("post");

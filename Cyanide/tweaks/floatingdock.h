@@ -13,7 +13,14 @@
 
 #import <stdbool.h>
 
+// Between the Dock and the bottom of the screen, in points. The least is the
+// iPad's own; the iPhone's own Dock is about as far away as the default. Above the most the
+// page dots get in the way: they stay where they are.
+enum { FLOATING_DOCK_DISTANCE_MIN = 8, FLOATING_DOCK_DISTANCE_MAX = 30, FLOATING_DOCK_DISTANCE_DEFAULT = 16 };
+
 bool floatingdock_apply_in_session(void);
+// Needs an iPad Dock that is set up.
+bool floatingdock_set_distance_in_session(long points);
 // Something to restore: set up in this launch, or a saved session.
 bool floatingdock_has_state(void);
 bool floatingdock_stop_in_session(void);

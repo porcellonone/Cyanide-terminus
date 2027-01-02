@@ -4,6 +4,7 @@
 //
 
 #import "DocsViewController.h"
+#import "../Localization/CyanideLanguage.h"
 
 #pragma mark - DocsSectionHeader
 
@@ -542,7 +543,7 @@ static NSString * const kFooterID      = @"DocsFooter";
         @{ @"title": @"Porting from Theos / Substrate",
            @"symbol": @"arrow.triangle.2.circlepath",
            @"tint": UIColor.systemPinkColor,
-           @"footer": @"Shipped templates: sbcustomizer (dock layout), darksword_tweaks "
+           @"footer": @"Shipped templates: sbcustomizer (dock layout), springboard_tweaks "
                       @"(SpringBoard state toggles), powercuff (thermalmonitord one-shot), "
                       @"statbar (overlay window), "
                       @"axonlite (cached NC state).",
@@ -571,7 +572,7 @@ static NSString * const kFooterID      = @"DocsFooter";
                            @"build/. Sideload, test on device, attach Log-tab output to your "
                            @"PR." },
                @{ @"kind": @"prose",
-                  @"text": @"Source and issues: https://github.com/kolbicz/cyanide" },
+                  @"text": @"Source and issues: https://github.com/kolbicz/Cyanide-terminus" },
            ]},
     ];
 }
@@ -601,7 +602,7 @@ static NSString * const kFooterID      = @"DocsFooter";
     if (isCode) {
         [cell configureCodeWithText:text filename:row[@"filename"]];
     } else {
-        [cell configureProseWithText:text];
+        [cell configureProseWithText:CyanideLocalized(text)];
     }
     return cell;
 }

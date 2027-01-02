@@ -59,6 +59,26 @@ def check_file(filename: str, prefix: str, registry: str, lock: str) -> None:
     assert lock in register and "timers[timerID] = timer" in register
     assert lock in remove and "removeObjectForKey" in remove
 
+    shutting_down = "g_" + ("repo_shutting_down" if prefix == "repotweaks" else "quickloader_shutting_down")
+    has_active = function_body(source, f"bool {prefix}_has_active_timers(void)")
+    assert_order(
+        has_active,
+        f"pthread_mutex_lock(&{lock})",
+        f"!{shutting_down}",
+        registry,
+        f"pthread_mutex_unlock(&{lock})",
+    )
+
+    request_stop = function_body(source, f"void {prefix}_request_stop(void)")
+    assert_order(
+        request_stop,
+        f"pthread_mutex_lock(&{lock})",
+        f"{shutting_down} = 1",
+        f"{prefix}_detach_timer_sources_locked({registry})",
+        f"pthread_mutex_unlock(&{lock})",
+        f"{prefix}_cancel_timer_sources(sources)",
+    )
+
     run = function_body(source, f"bool {prefix}_run_" + ("isolated_js" if prefix == "repotweaks" else "js_string"))
     assert f"{prefix}_register_timer" in run
     assert "dispatch_resume(timer);" in run

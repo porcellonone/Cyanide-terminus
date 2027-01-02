@@ -12,6 +12,10 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface InstallProgressViewController : UIViewController
 @property (nonatomic, assign) BOOL promptsForHideHomeBarRespring;
+// Done returns to the Queue page while something is still queued, instead of
+// closing it too.
+@property (nonatomic, assign) BOOL keepsQueueOpen;
+@property (nonatomic, readonly) BOOL completed;
 @end
 
 NS_ASSUME_NONNULL_END

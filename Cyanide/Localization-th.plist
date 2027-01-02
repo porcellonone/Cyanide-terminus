@@ -85,12 +85,110 @@
 	</array>
 	<key>strings</key>
 	<dict>
+		<key>Apply Again</key>
+		<string>ใช้อีกครั้ง</string>
+		<key>Re-apply All</key>
+		<string>ใช้ทั้งหมดอีกครั้ง</string>
+		<key>Re-apply Pending</key>
+		<string>รอใช้อีกครั้ง</string>
+		<key>RE-APPLY PENDING</key>
+		<string>รอใช้อีกครั้ง</string>
+		<key>Active; will be applied again</key>
+		<string>ใช้งานอยู่ จะถูกใช้อีกครั้ง</string>
+		<key>Active</key>
+		<string>ใช้งานอยู่</string>
+		<key>Already active, so Confirm leaves them alone. To apply them again too, tap Re-apply All in Packages.</key>
+		<string>ใช้งานอยู่แล้ว การยืนยันจึงไม่เปลี่ยนรายการเหล่านี้ หากต้องการใช้อีกครั้งด้วย ให้แตะ ใช้ทั้งหมดอีกครั้ง ในแพ็กเกจ</string>
+		<key>Crash logs and app caches</key>
+		<string>บันทึกการแครชและแคชของแอป</string>
+		<key>Delete crash logs</key>
+		<string>ลบบันทึกการแครช</string>
+		<key>Inspect processes without kernel access</key>
+		<string>ตรวจสอบโปรเซสโดยไม่ต้องเข้าถึงเคอร์เนล</string>
 		<key>Invalid request.</key>
 		<string>คำขอไม่ถูกต้อง</string>
 		<key>Another Location Services request came first.</key>
 		<string>มีคำขอบริการหาตำแหน่งที่ตั้งอื่นมาถึงก่อน</string>
 		<key>A newer Location Services request replaced this one.</key>
 		<string>คำขอบริการหาตำแหน่งที่ตั้งที่ใหม่กว่าได้แทนที่คำขอนี้</string>
+		<key>Crash logs can only be read with kernel access. Tap here to run Terminus.</key>
+		<string>อ่านบันทึกการขัดข้องได้เมื่อมีสิทธิ์เข้าถึงเคอร์เนลเท่านั้น แตะที่นี่เพื่อเรียกใช้ Terminus</string>
+		<key>Connecting to SpringBoard. This can take about a minute. Keep Cyanide open.</key>
+		<string>กำลังเชื่อมต่อกับ SpringBoard อาจใช้เวลาประมาณหนึ่งนาที โปรดเปิด Cyanide ค้างไว้</string>
+		<key>Reading the current value…</key>
+		<string>กำลังอ่านค่าปัจจุบัน…</string>
+		<key>Allow Updates Again</key>
+		<string>อนุญาตการอัปเดตอีกครั้ง</string>
+		<key>Block Updates</key>
+		<string>ปิดกั้นการอัปเดต</string>
+		<key>Updates are allowed again. Restart the device to finish.</key>
+		<string>อนุญาตการอัปเดตอีกครั้งแล้ว รีสตาร์ทอุปกรณ์เพื่อให้เสร็จสิ้น</string>
+		<key>Updates are blocked after a restart. An update message that is already shown can stay.</key>
+		<string>การอัปเดตจะถูกปิดกั้นหลังรีสตาร์ท ข้อความอัปเดตที่แสดงอยู่แล้วอาจยังคงอยู่</string>
+		<key>Updates are blocked. This works from the next restart on.</key>
+		<string>การอัปเดตถูกปิดกั้นแล้ว มีผลตั้งแต่การรีสตาร์ทครั้งถัดไป</string>
+		<key>Updates are not blocked.</key>
+		<string>การอัปเดตไม่ได้ถูกปิดกั้น</string>
+		<key>This isn't supported on the iPhone 11 family and iPhone SE (2nd generation) on iOS 27 yet. Nothing was changed.</key>
+		<string>ยังไม่รองรับบน iPhone 11 ทุกรุ่นและ iPhone SE (รุ่นที่ 2) ที่ใช้ iOS 27 ไม่มีการเปลี่ยนแปลงใดๆ</string>
+		<key>The file could not be read.</key>
+		<string>อ่านไฟล์ไม่ได้</string>
+		<key>Parallax</key>
+		<string>พารัลแลกซ์</string>
+		<key>AirDrop for Everyone</key>
+		<string>AirDrop สำหรับทุกคน</string>
+		<key>Liquid Glass</key>
+		<string>Liquid Glass</string>
+		<key>Turn Off Parallax</key>
+		<string>ปิดพารัลแลกซ์</string>
+		<key>Restore Parallax</key>
+		<string>คืนค่าพารัลแลกซ์</string>
+		<key>Remove the 10-Minute Limit</key>
+		<string>ลบขีดจำกัด 10 นาที</string>
+		<key>Restore the 10-Minute Limit</key>
+		<string>คืนค่าขีดจำกัด 10 นาที</string>
+		<key>Remove Dock Highlight</key>
+		<string>ลบแสงขอบของ Dock</string>
+		<key>Remove Folder Highlights</key>
+		<string>ลบแสงขอบของโฟลเดอร์</string>
+		<key>Remove Widget Highlights</key>
+		<string>ลบแสงขอบของวิดเจ็ต</string>
+		<key>Remove Glass Shadows</key>
+		<string>ลบเงาของกระจก</string>
+		<key>Dock Without Glass</key>
+		<string>Dock แบบไม่มีกระจก</string>
+		<key>Lock Screen Without Glass</key>
+		<string>หน้าจอล็อคแบบไม่มีกระจก</string>
+		<key>Apply Glass Settings</key>
+		<string>ใช้การตั้งค่ากระจก</string>
+		<key>Restore All Glass</key>
+		<string>คืนค่ากระจกทั้งหมด</string>
+		<key>Parallax is turned off. Respring now to apply?</key>
+		<string>ปิดพารัลแลกซ์แล้ว ต้องการ Respring ตอนนี้เพื่อใช้งานหรือไม่</string>
+		<key>Parallax is back to normal. Respring now to apply?</key>
+		<string>พารัลแลกซ์กลับเป็นปกติแล้ว ต้องการ Respring ตอนนี้เพื่อใช้งานหรือไม่</string>
+		<key>Parallax is turned off.</key>
+		<string>พารัลแลกซ์ปิดอยู่</string>
+		<key>Parallax is on.</key>
+		<string>พารัลแลกซ์เปิดอยู่</string>
+		<key>The 10-minute limit is removed. Now choose Everyone in the AirDrop settings.</key>
+		<string>ลบขีดจำกัด 10 นาทีแล้ว ตอนนี้ให้เลือก “ทุกคน” ในการตั้งค่า AirDrop</string>
+		<key>The 10-minute limit is back. Check who can send to you in the AirDrop settings.</key>
+		<string>คืนค่าขีดจำกัด 10 นาทีแล้ว ตรวจสอบในการตั้งค่า AirDrop ว่าใครส่งถึงคุณได้บ้าง</string>
+		<key>The 10-minute limit is removed.</key>
+		<string>ลบขีดจำกัด 10 นาทีอยู่</string>
+		<key>The 10-minute limit is active.</key>
+		<string>ขีดจำกัด 10 นาทีทำงานอยู่</string>
+		<key>The glass settings are saved. Respring now to apply?</key>
+		<string>บันทึกการตั้งค่ากระจกแล้ว ต้องการ Respring ตอนนี้เพื่อใช้งานหรือไม่</string>
+		<key>The glass is back to normal. Respring now to apply?</key>
+		<string>กระจกกลับเป็นปกติแล้ว ต้องการ Respring ตอนนี้เพื่อใช้งานหรือไม่</string>
+		<key>The switches now show the saved settings.</key>
+		<string>ตอนนี้สวิตช์แสดงการตั้งค่าที่บันทึกไว้</string>
+		<key>Root Access needs kernel access. Pull down to start a run.</key>
+		<string>การเข้าถึง root ต้องใช้การเข้าถึงเคอร์เนล ดึงลงเพื่อเริ่ม</string>
+		<key>System Cleanup</key>
+		<string>ล้างข้อมูลระบบ</string>
 		<key>The Location Services request was superseded before it finished.</key>
 		<string>คำขอบริการหาตำแหน่งที่ตั้งถูกแทนที่ก่อนเสร็จสิ้น</string>
 		<key>The Location Services retry was superseded before it finished.</key>
@@ -109,14 +207,6 @@
 		<string>จำกัด 3 แอป</string>
 		<key>@_kolbicz</key>
 		<string>@_kolbicz</string>
-		<key>A18 bounded search</key>
-		<string>การค้นหาแบบจำกัดขอบเขตของ A18</string>
-		<key>A18 exploit path</key>
-		<string>วิธีใช้ Exploit สำหรับ A18</string>
-		<key>A18 interleaved search</key>
-		<string>การค้นหาแบบสลับของ A18</string>
-		<key>A18 memory shaping</key>
-		<string>การปรับการจัดวางหน่วยความจำของ A18</string>
 		<key>About</key>
 		<string>เกี่ยวกับ</string>
 		<key>Access</key>
@@ -173,8 +263,10 @@
 		<string>ใช้การเปลี่ยนแปลงหรือไม่</string>
 		<key>Apply Installer changes right away</key>
 		<string>ใช้การเปลี่ยนแปลงของตัวติดตั้งทันที</string>
-		<key>Apply Lock Screen Duration</key>
+		<key>Apply Lock Screen Timeout</key>
 		<string>ใช้ระยะเวลาของหน้าจอล็อก</string>
+		<key>Apply only this tweak now? The rest of the queue stays as it is.</key>
+		<string>ใช้เฉพาะทวีคนี้ตอนนี้หรือไม่ รายการอื่นในคิวจะคงเดิม</string>
 		<key>Apply Now</key>
 		<string>ใช้ตอนนี้</string>
 		<key>Apply Pairing Override</key>
@@ -183,10 +275,6 @@
 		<string>ใช้สไตล์ตอนนี้</string>
 		<key>Apps in use are left alone.</key>
 		<string>ข้ามแอปที่ใช้งานอยู่</string>
-		<key>Arrange icons by page</key>
-		<string>จัดเรียงไอคอนตามหน้า</string>
-		<key>Arrange pages</key>
-		<string>จัดเรียงหน้า</string>
 		<key>Auto Refresh</key>
 		<string>รีเฟรชอัตโนมัติ</string>
 		<key>Auto-add Dock app</key>
@@ -237,6 +325,86 @@
 		<string>เซลเซียส</string>
 		<key>Center X offset</key>
 		<string>ออฟเซ็ต X ตรงกลาง</string>
+		<key>Live tweaks running</key>
+		<string>ทวีคแบบสดที่กำลังทำงาน</string>
+		<key>They stop when you close Cyanide.</key>
+		<string>จะหยุดเมื่อคุณปิด Cyanide</string>
+		<key>Turn Off</key>
+		<string>ปิด</string>
+		<key>Disconnecting from SpringBoard</key>
+		<string>กำลังยกเลิกการเชื่อมต่อกับ SpringBoard</string>
+		<key>Stay in Cyanide until it's done.</key>
+		<string>อยู่ใน Cyanide จนกว่าจะเสร็จ</string>
+		<key>At the highest value icons are circles. Lower values keep more of their usual shape; icons can't be squarer than usual. Run Cyanide after changing it.</key>
+		<string>ที่ค่าสูงสุด ไอคอนจะเป็นวงกลม ค่าที่ต่ำกว่าจะคงรูปทรงปกติไว้มากขึ้น แต่ทำให้เหลี่ยมกว่าปกติไม่ได้ เรียกใช้ Cyanide หลังจากเปลี่ยนค่า</string>
+		<key>Roundness</key>
+		<string>ความโค้งมน</string>
+		<key>Activate Anyway</key>
+		<string>เปิดใช้งานต่อไป</string>
+		<key>No longer part of Cyanide.</key>
+		<string>ไม่ได้เป็นส่วนหนึ่งของ Cyanide แล้ว</string>
+		<key>Close jinsb if it is open, then respring (or reboot) and reopen Cyanide. jinsb leaves SpringBoard exception handlers behind.</key>
+		<string>ปิด jinsb หากเปิดอยู่ จากนั้น respring (หรือรีสตาร์ท) แล้วเปิด Cyanide ใหม่ jinsb ทิ้งตัวจัดการข้อยกเว้นไว้ใน SpringBoard</string>
+		<key>Respring (or reboot), then reopen Cyanide. Another tweak tool left SpringBoard exception handlers behind.</key>
+		<string>respring (หรือรีสตาร์ท) แล้วเปิด Cyanide ใหม่ เครื่องมือปรับแต่งอื่นทิ้งตัวจัดการข้อยกเว้นไว้ใน SpringBoard</string>
+		<key>Icon Layout Backup</key>
+		<string>สำรองการจัดเรียงไอคอน</string>
+		<key>Bring your icons back after a respring or restart</key>
+		<string>นำไอคอนกลับที่เดิมหลัง respring หรือรีสตาร์ท</string>
+		<key>Saves where your icons are: home screen pages, folders, widgets and the Dock. After one Cyanide run it saves again each time you open an app or lock the device, even with Cyanide closed.
+
+If your icons have moved after a respring or restart, run Cyanide before you apply anything else. It asks whether to restore the saved layout or keep the current one. The layout from before a restore is kept too, so you can go back to it.
+
+Saving stops with a respring or restart and starts again with the next Cyanide run.</key>
+		<string>บันทึกตำแหน่งของไอคอน ได้แก่ หน้าจอโฮมทุกหน้า โฟลเดอร์ วิดเจ็ต และ Dock หลังจากรัน Cyanide หนึ่งครั้ง ระบบจะบันทึกใหม่ทุกครั้งที่คุณเปิดแอปหรือล็อกอุปกรณ์ แม้ปิด Cyanide แล้ว
+
+หากไอคอนย้ายที่หลัง respring หรือรีสตาร์ท ให้รัน Cyanide ก่อนใช้สิ่งอื่น ระบบจะถามว่าจะกู้คืนการจัดเรียงที่บันทึกไว้หรือเก็บแบบปัจจุบัน การจัดเรียงก่อนการกู้คืนก็จะถูกเก็บไว้ด้วย เพื่อให้คุณย้อนกลับได้
+
+การบันทึกจะหยุดเมื่อ respring หรือรีสตาร์ท และเริ่มใหม่เมื่อรัน Cyanide ครั้งถัดไป</string>
+		<key>Restore Icon Layout?</key>
+		<string>กู้คืนการจัดเรียงไอคอนหรือไม่</string>
+		<key>Replace Saved Icon Layout?</key>
+		<string>แทนที่การจัดเรียงที่บันทึกไว้หรือไม่</string>
+		<key>Cyanide has a saved icon layout. Restore it if your icons have moved, or keep the current one, which then replaces it.</key>
+		<string>Cyanide มีการจัดเรียงไอคอนที่บันทึกไว้ กู้คืนหากไอคอนย้ายที่ หรือเก็บแบบปัจจุบัน ซึ่งจะแทนที่แบบที่บันทึกไว้</string>
+		<key>Other tweaks are already active, so the saved icon layout can't be restored now. To restore it, respring first and then run Cyanide again.</key>
+		<string>มี tweak อื่นทำงานอยู่แล้ว จึงกู้คืนการจัดเรียงที่บันทึกไว้ตอนนี้ไม่ได้ หากต้องการกู้คืน ให้ respring ก่อนแล้วรัน Cyanide อีกครั้ง</string>
+		<key>Restore Saved Layout</key>
+		<string>กู้คืนแบบที่บันทึกไว้</string>
+		<key>Keep Current Layout</key>
+		<string>เก็บแบบปัจจุบัน</string>
+		<key>Undo Last Restore</key>
+		<string>เลิกทำการกู้คืนล่าสุด</string>
+		<key>Save Current Layout</key>
+		<string>บันทึกแบบปัจจุบัน</string>
+		<key>More recent apps make the Dock's icons smaller when it is full. New places fill as you open apps.</key>
+		<string>แอปล่าสุดที่มากขึ้นทำให้ไอคอนเล็กลงเมื่อ Dock เต็ม ช่องใหม่จะเต็มเมื่อคุณเปิดแอป</string>
+		<key>Home Screen</key>
+		<string>หน้าจอโฮม</string>
+		<key>Open folders</key>
+		<string>โฟลเดอร์ที่เปิดอยู่</string>
+		<key>App Library</key>
+		<string>คลังแอป</string>
+		<key>Distance from bottom</key>
+		<string>ระยะห่างจากด้านล่าง</string>
+		<key>Choose where icons are round. The small icons on closed folders and in App Library groups keep their usual shape.</key>
+		<string>เลือกตำแหน่งที่จะให้ไอคอนเป็นวงกลม ไอคอนขนาดเล็กบนโฟลเดอร์ที่ปิดอยู่และในกลุ่มของคลังแอปจะคงรูปทรงปกติไว้</string>
+		<key>A larger distance moves the Dock up, away from the bottom edge and its round corners.</key>
+		<string>ระยะห่างที่มากขึ้นจะเลื่อน Dock ขึ้น ให้ห่างจากขอบล่างและมุมโค้งของหน้าจอ</string>
+		<key>Recent apps</key>
+		<string>แอปล่าสุด</string>
+		<key>Show recent apps</key>
+		<string>แสดงแอปล่าสุด</string>
+		<key>App Library button</key>
+		<string>ปุ่มคลังแอป</string>
+		<key>Always show the empty slider</key>
+		<string>แสดงแถบเลื่อนเปล่าเสมอ</string>
+		<key>Empty slider</key>
+		<string>แถบเลื่อนเปล่า</string>
+		<key>Shows where you can swipe to move quickly through your pages, like the empty slider you see while editing the Home Screen. With the Search button turned on in iOS Settings, it is there anyway.</key>
+		<string>แสดงตำแหน่งที่ปัดเพื่อเลื่อนผ่านหน้าต่างๆ ได้อย่างรวดเร็ว เหมือนแถบเลื่อนเปล่าที่เห็นขณะแก้ไขหน้าจอโฮม หากเปิดปุ่มค้นหาในการตั้งค่า iOS แถบนี้จะแสดงอยู่แล้ว</string>
+		<key>Background opacity</key>
+		<string>ความทึบของพื้นหลัง</string>
 		<key>Change Type</key>
 		<string>เปลี่ยนประเภท</string>
 		<key>Changes are locked.</key>
@@ -353,8 +521,8 @@
 		<string>ปิดใช้งาน</string>
 		<key>Discard</key>
 		<string>ละทิ้ง</string>
-		<key>Discard all pending activation / deactivation changes.</key>
-		<string>ละทิ้งการเปิดและปิดใช้งานที่รอดำเนินการทั้งหมด</string>
+		<key>Active tweaks stay on. Tweaks waiting for activation are switched off, and planned deactivations are dropped.</key>
+		<string>ทวีคที่ใช้งานอยู่จะยังเปิดอยู่ ทวีคที่รอเปิดใช้งานจะถูกปิด และการปิดใช้งานที่วางแผนไว้จะถูกยกเลิก</string>
 		<key>Discard Changes</key>
 		<string>ละทิ้งการเปลี่ยนแปลง</string>
 		<key>Discard Changes?</key>
@@ -425,8 +593,6 @@
 		<string>กรองโฟลเดอร์นี้</string>
 		<key>Finding Apps</key>
 		<string>กำลังค้นหาแอป…</string>
-		<key>First page icons</key>
-		<string>ไอคอนหน้าแรก</string>
 		<key>Folder Size</key>
 		<string>ขนาดโฟลเดอร์</string>
 		<key>Folders to Clean</key>
@@ -489,6 +655,14 @@
 		<string>ตัวเลือกเค้าโครงหน้าจอโฮมเพิ่มเติม</string>
 		<key>Home rows</key>
 		<string>แถวหน้าจอโฮม</string>
+		<key>Separate landscape grid</key>
+		<string>ตารางแนวนอนแยกต่างหาก</string>
+		<key>Landscape columns</key>
+		<string>จำนวนคอลัมน์แนวนอน</string>
+		<key>Landscape rows</key>
+		<string>จำนวนแถวแนวนอน</string>
+		<key>Off: landscape uses the portrait grid turned around.</key>
+		<string>ปิด: แนวนอนใช้ตารางแนวตั้งที่หมุนแล้ว</string>
 		<key>Home scale %</key>
 		<string>สเกลหน้าจอโฮม (%)</string>
 		<key>How to write Cyanide tweaks</key>
@@ -511,6 +685,10 @@
 		<string>นำเข้าไฟล์เก็บถาวรของธีม (ZIP/DEB)…</string>
 		<key>Import Theme Folder…</key>
 		<string>นำเข้าโฟลเดอร์ธีม…</string>
+		<key>One-Time Changes</key>
+		<string>การเปลี่ยนแปลงครั้งเดียว</string>
+		<key>These save a change once, straight from their own page. They don't go through the queue or Apply Tweaks.</key>
+		<string>รายการเหล่านี้บันทึกการเปลี่ยนแปลงเพียงครั้งเดียวจากหน้าของตัวเอง โดยไม่ผ่านคิวหรือขั้นตอนการใช้ทวีค</string>
 		<key>In Development</key>
 		<string>กำลังพัฒนา</string>
 		<key>Include Dock</key>
@@ -551,6 +729,8 @@
 		<string>มีคีย์นี้อยู่แล้ว</string>
 		<key>Language</key>
 		<string>ภาษา</string>
+		<key>Licenses</key>
+		<string>ใบอนุญาต</string>
 		<key>Language changed</key>
 		<string>เปลี่ยนภาษาแล้ว</string>
 		<key>Lara</key>
@@ -585,7 +765,7 @@
 		<string>เปิดบริการหาตำแหน่งที่ตั้งแล้ว</string>
 		<key>Location Simulator</key>
 		<string>ตัวจำลองตำแหน่งที่ตั้ง</string>
-		<key>Lock Screen Duration</key>
+		<key>Lock Screen Timeout</key>
 		<string>ระยะเวลาของหน้าจอล็อก</string>
 		<key>Log</key>
 		<string>บันทึก</string>
@@ -625,6 +805,8 @@
 		<string>ไม่พบคอนเทนเนอร์ที่ตรงกับแอปนี้</string>
 		<key>Not a regular file.</key>
 		<string>ไม่ใช่ไฟล์ปกติ</string>
+		<key>Not yet available</key>
+		<string>ยังไม่พร้อมใช้งาน</string>
 		<key>Not Now</key>
 		<string>ไม่ใช่ตอนนี้</string>
 		<key>Not Saved</key>
@@ -651,14 +833,10 @@
 		<string>ต้นฉบับ</string>
 		<key>OTA Updates</key>
 		<string>การอัปเดต OTA</string>
-		<key>Other page icons</key>
-		<string>ไอคอนหน้าอื่น</string>
 		<key>Overwrite</key>
 		<string>เขียนทับ</string>
 		<key>Packages</key>
 		<string>แพ็กเกจ</string>
-		<key>Page icon counts</key>
-		<string>จำนวนไอคอนต่อหน้า</string>
 		<key>Passcode Style</key>
 		<string>สไตล์รหัส</string>
 		<key>Performance HUD</key>
@@ -769,6 +947,12 @@
 		<string>ย้อนกลับ</string>
 		<key>Review Folders</key>
 		<string>ตรวจสอบโฟลเดอร์</string>
+		<key>Close Cyanide?</key>
+		<string>ปิด Cyanide หรือไม่</string>
+		<key>Close Cyanide</key>
+		<string>ปิด Cyanide</string>
+		<key>To apply more tweaks, close Cyanide and open it again. No restart is needed. Tweaks you turned on in this run stay queued; add anything else to the queue again.</key>
+		<string>หากต้องการใช้ทวีคเพิ่ม ให้ปิด Cyanide แล้วเปิดใหม่ ไม่ต้องรีสตาร์ท ทวีคที่เปิดในการทำงานครั้งนี้จะยังอยู่ในคิว ส่วนอย่างอื่นให้เพิ่มใหม่อีกครั้ง</string>
 		<key>Run Again</key>
 		<string>เรียกใช้อีกครั้ง</string>
 		<key>Run Exploit</key>
@@ -911,8 +1095,6 @@
 		<string>การควบคุมดูแล</string>
 		<key>Switch to Fastest</key>
 		<string>เปลี่ยนเป็นเร็วที่สุด</string>
-		<key>Switch to pe_v3</key>
-		<string>เปลี่ยนเป็น pe_v3</string>
 		<key>Switcher style</key>
 		<string>สไตล์ตัวสลับแอป</string>
 		<key>System</key>
@@ -947,8 +1129,6 @@
 		<string>ออฟเซ็ต Y ด้านบน</string>
 		<key>Traffic History</key>
 		<string>ประวัติการรับส่งข้อมูล</string>
-		<key>Try the pe_v3 exploit path?</key>
-		<string>ลองใช้วิธี Exploit pe_v3 หรือไม่</string>
 		<key>Turn system services off and on</key>
 		<string>เปิด/ปิดบริการระบบ</string>
 		<key>Turning Off Location Services</key>
@@ -983,6 +1163,8 @@
 		<string>กลับหัว</string>
 		<key>Use Original</key>
 		<string>ใช้ต้นฉบับ</string>
+		<key>Use the tweak packages for now</key>
+		<string>ใช้แพ็กเกจ tweak ไปก่อน</string>
 		<key>Use watchOS Range 99/23/10/6</key>
 		<string>ใช้ช่วง watchOS 99/23/10/6</string>
 		<key>Verbose logging</key>
